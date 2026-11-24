@@ -222,6 +222,12 @@ template<class Key, class Element> class IntrusiveMap {
         {
             return new Locator(_map);
         };
+
+        public: virtual unsigned getSize() const
+        // *************************************
+        {
+            return _map->_getSize();
+        }
     
     // Others
     // ******

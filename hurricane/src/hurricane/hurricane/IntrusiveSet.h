@@ -215,6 +215,12 @@ template<class Element> class IntrusiveSet {
         {
             return new Locator(_set);
         };
+
+        public: virtual unsigned getSize() const
+        // *************************************
+        {
+            return _set->_getSize();
+        }
     
     // Others
     // ******
