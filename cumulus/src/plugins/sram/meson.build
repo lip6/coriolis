@@ -4,4 +4,5 @@ sram = files([
   'sram_256x32.py',
   'sramplacer1.py',
   'sramplacer2.py',
+  'sram_mock.py',
 ])
