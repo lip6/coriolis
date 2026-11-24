@@ -1222,7 +1222,7 @@ namespace Etesian {
                      ) << std::endl;
       return;
     }
-    getBlockCell()->uniquify();
+    getBlockCell()->rflatten( 1000 );
 
     getConfiguration()->print( getCell() );
     adjustSliceHeight();
