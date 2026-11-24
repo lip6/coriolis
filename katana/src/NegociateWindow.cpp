@@ -730,7 +730,9 @@ namespace Katana {
     //_negociateRepair();
     }
 
-    _negociatePack( count, true );
+    if (_katana->getConfiguration()->runPackStage()) {
+      _negociatePack( count, true );
+    }
 
     size_t eventsCount = _eventHistory.size();
 

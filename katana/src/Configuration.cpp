@@ -59,6 +59,7 @@ namespace Katana {
     , _flags               (0)
     , _profileEventCosts   (Cfg::getParamBool  ("katana.profileEventCosts"    ,false  )->asBool())
     , _runRealignStage     (Cfg::getParamBool  ("katana.runRealignStage"      ,true   )->asBool())
+    , _runPackStage        (Cfg::getParamBool  ("katana.runPackStage"         ,true   )->asBool())
     , _disableStackedVias  (Cfg::getParamBool  ("katana.disableStackedVias"   ,false  )->asBool())
   {
     _ripupLimits[NonPrefRipupLimit]    = Cfg::getParamInt("katana.nonPrefRipupLimit"    , 5)->asInt();
@@ -115,6 +116,7 @@ namespace Katana {
     , _flags               (other._flags)
     , _profileEventCosts   (other._profileEventCosts)
     , _runRealignStage     (other._runRealignStage)
+    , _runPackStage        (other._runPackStage)
     , _disableStackedVias  (other._disableStackedVias)
   {
     _ripupLimits[StrapRipupLimit]      = other._ripupLimits[StrapRipupLimit];

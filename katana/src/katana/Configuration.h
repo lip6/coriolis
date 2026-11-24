@@ -67,6 +67,7 @@ namespace Katana {
       inline        bool                       useStaticBloatProfile   () const;
       inline        bool                       profileEventCosts       () const;
       inline        bool                       runRealignStage         () const;
+      inline        bool                       runPackStage            () const;
       inline        bool                       disableStackedVias      () const;
     // Methods.                                                  
       inline        Anabatic::Configuration*   base                    ();
@@ -127,6 +128,7 @@ namespace Katana {
              unsigned int   _flags;
              bool           _profileEventCosts;
              bool           _runRealignStage;
+             bool           _runPackStage;
              bool           _disableStackedVias;
     private:
                      Configuration ( const Configuration& other );
@@ -162,6 +164,7 @@ namespace Katana {
   inline       bool                          Configuration::useStaticBloatProfile   () const { return _flags & UseStaticBloatProfile; }
   inline       bool                          Configuration::profileEventCosts       () const { return _profileEventCosts; }
   inline       bool                          Configuration::runRealignStage         () const { return _runRealignStage; }
+  inline       bool                          Configuration::runPackStage            () const { return _runPackStage; }
   inline       bool                          Configuration::disableStackedVias      () const { return _disableStackedVias; }
   inline       void                          Configuration::setFlags                ( unsigned int flags ) { _flags |=  flags; }
   inline       void                          Configuration::unsetFlags              ( unsigned int flags ) { _flags &= ~flags; }

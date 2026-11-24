@@ -479,6 +479,7 @@ namespace Etesian {
   uint32_t  EtesianEngine::doHFNS ()
   {
     cmess1 << "     - High Fanout Net Synthesis (HFNS)." << endl;
+    cmess1.flush();
     startMeasures();
 
     BufferDatas* bufferDatas = getBufferCells().getBiggestBuffer();
