@@ -614,9 +614,7 @@ class Block ( object ):
                                 .format(net.getName(),sinksCount) )
                    #if not net.getName().startswith('alu_m_muls_b(1)'): continue
                    #if not net.getName().startswith('abc_75177_new_n12236'): continue
-                    sys.stderr.flush()
                     print( '     - "{}", {} sinks.'.format(net.getName(),sinksCount) )
-                    sys.stdout.flush()
                     self.hfnTrees.append( BufferTree( self.spares, net ) )
                     self.hfnTrees[-1].buildBTree()
             Breakpoint.stop( 100, 'block.findHfnTrees4() done.' )
@@ -779,17 +777,12 @@ class Block ( object ):
         editor = self.conf.editor
         if self.etesian:
             return
-        print( '  o  Flattening P&R block "{}".'.format(self.conf.cellPnR.getName()) )
-        sys.stderr.flush()
-        sys.stdout.flush()
-        self.conf.cell.rflatten( 1000 )
         if self.conf.isCoreBlock:
             self.etesian = Etesian.EtesianEngine.create( self.conf.corona )
             self.etesian.setBlock( self.conf.icore )
             if editor:
                 Breakpoint.stop( 100, 'Block.place(), corona loaded.')
         else:
-            self.conf.cell.rflatten( 1000 )
             self.etesian = Etesian.EtesianEngine.create( self.conf.cell )
         self.flattenNets()
 
@@ -1001,10 +994,10 @@ class Block ( object ):
 
         ab = self.conf.cell.getAbutmentBox()
     
-        xmin = ab.getXMin() + 10*vPitch
-        xmax = ab.getXMax() - 10*vPitch
-        ymin = ab.getYMin() + 10*hPitch
-        ymax = ab.getYMax() - 10*vPitch
+        xmin = ab.getXMin() + 50*vPitch
+        xmax = ab.getXMax() - 50*vPitch
+        ymin = ab.getYMin() + 50*hPitch
+        ymax = ab.getYMax() - 50*vPitch
     
         width  = xmax - xmin
         height = ymax - ymin
@@ -1268,7 +1261,7 @@ class Block ( object ):
             #spec = self.conf._toIoPinSpec(*spec)
             self.conf.ioPins.append(IoPin(*spec))
     
-    def doPnR ( self ):
+    def doPnR ( self, macroPlacement=None ):
         """
         Perform all the steps required to build the layout of the block.
         The first step is to build all the blockInstance it depends upon,
@@ -1289,15 +1282,29 @@ class Block ( object ):
         while True:
             iteration += 1
             if iteration > 0: break
+            print( '  o  Flattening P&R block "{}".'.format(self.conf.cellPnR.getName()) )
+            sys.stderr.flush()
+            sys.stdout.flush()
+            if iteration == 0:
+                if not self.conf.isCoreBlock: self.conf.core.rflatten( 1000 )
+                else:                         self.conf.cell.rflatten( 1000 )
             self.setupAb()
             if editor: editor.fit()
             if not self.conf.isCoreBlock:
                 if not self.conf.ioPins:
-                #Automatically place pins with uniform spacing, ensuring all sides are utilized.
                     self.conf.ioPinsInTracks = True
                     self.autoPlaceIoPins()
                 self.placeIoPins()
                 self.checkIoPins()
+            if macroPlacement:
+                core        = self.conf.core if self.conf.isCoreBlock else self.conf.cell
+                cbException = None
+                try:
+                    macroPlacement( core )
+                except Exception as e:
+                    cbException = ErrorMessage( 1, [ 'Block.doPnR(): An exception occured while calling the macroPLacement callback.'
+                                                   , str(e) ] )
+                if cbException: raise cbException
             self.spares.build()
            #if self.conf.useHFNS: self.findHfnTrees4()
             self.initEtesian()
@@ -2107,7 +2114,6 @@ class Block ( object ):
                 #DFT pins are not placed in this step. There placement is optimized.
                     self.conf.ioPinsInTracks = True
                     self.autoPlaceIoPins()
-
                 self.placeIoPins()
                 self.checkIoPins()
             self.spares.build()
