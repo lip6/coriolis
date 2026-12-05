@@ -220,7 +220,7 @@ namespace Anabatic {
                       << DbU::getValueString(constraintMax) << "]"
                       << endl;
 
-    set<AutoContact*> contacts;
+    set<AutoContact*,DBo::CompareById> contacts;
     contacts.insert( getAutoSource() );
     contacts.insert( getAutoTarget() );
 

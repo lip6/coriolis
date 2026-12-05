@@ -234,7 +234,7 @@ namespace Anabatic {
                       << DbU::getValueString(constraintMax) << "]"
                       << endl;
 
-    set<AutoContact*> contacts;
+    set<AutoContact*,DBo::CompareById> contacts;
     contacts.insert( getAutoSource() );
     contacts.insert( getAutoTarget() );
 
@@ -968,6 +968,9 @@ namespace Anabatic {
     AutoContact*  autoSource = getAutoSource();
     GCell*        begin      = autoSource->getGCell();
     GCell*        end        = autoTarget->getGCell();
+
+    cdebug_log(149,0) << "begin=" << begin << endl;
+    cdebug_log(149,0) << "end  =" << end   << endl;
 
     if (not autoSource->canDrag()) unsetFlags( SegDrag|SegDragSameLayer );
 
