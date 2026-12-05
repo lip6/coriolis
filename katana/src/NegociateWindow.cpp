@@ -620,16 +620,17 @@ namespace Katana {
       event->process( _eventQueue, _eventHistory, _eventLoop );
       count++;
 
-      // if (RoutingEvent::getProcesseds() == 71065) {
+      // if (RoutingEvent::getProcesseds() == 50706) {
       //   DebugSession::open( 159, 160 );
       // }
 
-      // if (RoutingEvent::getProcesseds() == 71923) {
+      // if (RoutingEvent::getProcesseds() == 50708) {
       //   DebugSession::close();
       // }
 
-      // if (   (RoutingEvent::getProcesseds() > 18642 )
-      //    and (RoutingEvent::getProcesseds() < 18642+2)) {
+      // size_t stopEvent = 50706;
+      // if (   (RoutingEvent::getProcesseds() > stopEvent )
+      //    and (RoutingEvent::getProcesseds() < stopEvent+4)) {
       //   UpdateSession::close();
       //   ostringstream message;
       //   message << "After processing RoutingEvent " << (count-1) << ".";

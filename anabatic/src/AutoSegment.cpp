@@ -3540,7 +3540,7 @@ namespace Anabatic {
   }
 
 
-  AutoSegment* AutoSegment::makeDogleg ( AutoContact* from )
+  Flags  AutoSegment::makeDogleg ( AutoContact* from, AutoSegment*& parallel )
   {
     cdebug_log(149,1) << "AutoSegment::makeDogleg(AutoContact*) " << from << endl;
     cdebug_log(149,0)   << this << endl;
@@ -3557,10 +3557,11 @@ namespace Anabatic {
 
     cdebug_log(149,0) << "isSource:" << isSource << endl;
 
+    parallel = nullptr;
     makeDogleg( from->getGCell(), Flags::NoCheckLayer|Flags::NoCheckGCell );
     if (doglegs.size() == index) {
       cdebug_tabw(149,-1);
-      return NULL;
+      return Flags::NoFlags;
     }
 
     if (sourceOnNonPref) {
@@ -3636,12 +3637,13 @@ namespace Anabatic {
       doglegs[ index + 1 ]->getAutoTarget()->updateLayer();
     }
 
+    parallel = doglegs[ index + (isSource?0:2) ];
     cdebug_tabw(149,-1);
-    return doglegs[ index + (isSource?0:2) ];
+    return Flags::NoFlags;
   }
 
 
-  Flags  AutoSegment::makeDogleg ( Interval interval, Flags flags )
+  Flags  AutoSegment::makeDoglegI ( Interval interval, Flags flags )
   {
     cdebug_log(149,1) << "AutoSegment::makeDogleg(Interval) - " << interval << endl;
 

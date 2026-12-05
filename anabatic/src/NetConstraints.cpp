@@ -327,7 +327,8 @@ namespace Anabatic {
       globalSegment->getConstraints( constraintMin, constraintMax, Flags::Propagate );
       if (constraintMin <= constraintMax) continue;
 
-      globalSegment->makeDogleg( globalSegment->getAutoSource() );
+      AutoSegment* parallel = nullptr;
+      globalSegment->makeDogleg( globalSegment->getAutoSource(), parallel );
       unstiffened = true;
     }
 

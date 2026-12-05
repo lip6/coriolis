@@ -17,6 +17,7 @@
 #pragma  once
 #include "hurricane/DbU.h"
 #include "anabatic/Constants.h"
+#include "katana/TrackSegment.h"
 
 
 namespace Katana {
@@ -103,10 +104,11 @@ namespace Katana {
                                                           );
              bool                 _forceToTrack           ( size_t icost, size_t itrack );
     private:
-      TrackElement*  _segment;
-      DataNegociate* _data;
-      RoutingEvent*  _event;
-      SegmentFsm&    _fsm;
+      TrackElement*   _segment;
+      DataNegociate*  _data;
+      RoutingEvent*   _event;
+      SegmentFsm&     _fsm;
+      GCellsSegments& _gcells;
   };
 
 

@@ -280,25 +280,27 @@ namespace Anabatic {
           switch ( delta ) {
             case 0:
             case 1: setLayerAndWidth( delta, minDepth ); break;
-            default:
+            default: {
               cdebug_log(145,0) << "Restore connectivity: dogleg on h1." << endl;
               setLayerAndWidth( delta, depthV1 + ((depthV1==minDepth)?0:-1) );
-              _horizontal1 = static_cast<AutoHorizontal*>( _horizontal1->makeDogleg(this) );
+              AutoSegment* updateH1 = nullptr;
+              _horizontal1->makeDogleg( this, updateH1 );
+              _horizontal1 = static_cast<AutoHorizontal*>( updateH1 );
               break;
+            }
           }
         } else {
         // Dogleg on the vertical with the greater gap (should be equal to +/-2).
           int deltaV1 = (int)depthV1 - (int)depthH1;
           int deltaV2 = (int)depthV2 - (int)depthH1;
 
+          AutoSegment* parallel = nullptr;
           if (std::abs(deltaV1) > std::abs(deltaV2)) {
             setLayerAndWidth( 2, depthV2 + ((depthV2<depthH1)?0:-1) );
-          //_vertical1 = static_cast<AutoVertical*>( _vertical1->makeDogleg(this) );
-            _vertical1->makeDogleg(this);
+            _vertical1->makeDogleg( this, parallel );
           } else {
             setLayerAndWidth( 2, depthV1 + ((depthV1<depthH1)?0:-1) );
-          //_vertical2 = static_cast<AutoVertical*>( _vertical2->makeDogleg(this) );
-            _vertical2->makeDogleg(this);
+            _vertical2->makeDogleg( this, parallel );
           }
         }
       }

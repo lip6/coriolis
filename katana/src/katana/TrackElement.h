@@ -54,15 +54,19 @@ namespace Katana {
   class TrackCost;
   class TrackSegment;
   class TrackSet;
+  class GCellsSegments;
 
 
   typedef  map<TrackElement*,TrackElement*>                 TrackElementPairing;
   typedef  map<Segment*,TrackElement*,Entity::CompareById>  TrackElementLut;
   typedef  void  (SegmentOverlapCostCB)( const TrackElement*, TrackCost& );
+  
 
 
 // -------------------------------------------------------------------
 // Class  :  "TrackElement".
+
+  typedef  std::vector< std::pair<GCell*, AutoSegment*> >  GCellSegs;
 
   const uint32_t  TElemCreated         = (1 <<  0);
   const uint32_t  TElemBlockage        = (1 <<  2);
@@ -148,7 +152,7 @@ namespace Katana {
       virtual bool                    canMoveUp              ( float reserve, Flags flags=Flags::WithPerpands ) const;
       virtual bool                    canDogleg              ();
       virtual bool                    canDogleg              ( Interval );
-      virtual bool                    canDogleg              ( Anabatic::GCell*, Flags flags=0 );
+      virtual bool                    canDogleg              ( Anabatic::GCell*, GCellsSegments&, Flags flags=0 );
       virtual bool                    canRealign             () const;
       virtual bool                    canPromoteToPref       ( Flags ) const;
       virtual bool                    canReduce              () const = 0;
@@ -186,7 +190,7 @@ namespace Katana {
       virtual Interval                getTargetConstraints   () const;
       virtual DataNegociate*          getDataNegociate       ( Flags flags=Flags::DataSelf ) const;
       inline  TrackElement*           getCanonical           ( Interval& );
-      virtual size_t                  getGCells              ( std::vector<GCell*>& ) const;
+    //virtual size_t                  getGCells              ( GCellSegs& ) const;
       virtual TrackElement*           getParent              () const;
       virtual uint32_t                getDoglegLevel         () const;
       virtual uint32_t                getBreakLevel          () const;
@@ -220,10 +224,19 @@ namespace Katana {
       virtual void                    incOverlapCost         ( TrackCost& ) const;
       virtual void                    setAxis                ( DbU::Unit, Flags flags=Anabatic::AutoSegment::SegAxisSet );
       virtual TrackElement*           promoteToPref          ();
-      virtual TrackElement*           makeDogleg             ();
-      inline  bool                    makeDogleg             ( Anabatic::GCell*, Flags );
-      virtual TrackElement*           makeDogleg             ( Anabatic::GCell*, TrackElement*& perpandicular, TrackElement*& parallel, Flags );
-      virtual Flags                   makeDogleg             ( Interval, TrackElement*& perpandicular, TrackElement*& parallel, Flags );
+      virtual bool                    makeDogleg             ();
+      virtual bool                    makeDogleg             ( Anabatic::GCell*
+                                                             , AutoSegment* breakSegment
+                                                             , Flags );
+      virtual bool                    makeDogleg             ( Anabatic::GCell*
+                                                             , AutoSegment* breakSegment
+                                                             , TrackElement*& perpandicular
+                                                             , TrackElement*& parallel
+                                                             , Flags );
+      virtual bool                    makeDogleg             ( Interval
+                                                             , TrackElement*& perpandicular
+                                                             , TrackElement*& parallel
+                                                             , Flags );
       virtual void                    _postDoglegs           ( TrackElement*& perpandicular, TrackElement*& parallel );
       virtual bool                    moveAside              ( Flags flags );
       virtual bool                    slacken                ( Flags flags=Flags::NoFlags );
@@ -288,16 +301,6 @@ namespace Katana {
   {
     _flags |= TElemRouted;
     if (base()) base()->setFlags( Anabatic::AutoSegment::SegFixed );
-  }
-
-  inline  bool  TrackElement::makeDogleg ( Anabatic::GCell* gcell, Flags flags )
-  {
-    TrackElement* perpandicular = nullptr;
-    TrackElement* parallel      = nullptr;
-
-    makeDogleg( gcell, perpandicular, parallel, flags );
-
-    return (perpandicular != nullptr);
   }
 
 

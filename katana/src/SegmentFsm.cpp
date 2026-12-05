@@ -769,6 +769,7 @@ namespace Katana {
     }
 
     _actions.clear ();
+    GCellsSegments::clearCache();
 
     cdebug_tabw(159,-1);
   }
@@ -937,7 +938,7 @@ namespace Katana {
         Anabatic::GCell* dogLegGCell = Session::getGCellUnder( breakPoint.getX(), breakPoint.getY() );
         if (dogLegGCell) {
           if (segment->canDogleg(dogLegGCell))
-            success = segment->makeDogleg(dogLegGCell,Flags::NoFlags);
+            success = segment->makeDogleg(dogLegGCell,nullptr,Flags::NoFlags);
         } else {
           cerr << Bug( "No GCell under source %s for:\n      %s."
                      , getString(breakPoint).c_str(), getString(segment).c_str() ) << endl;
@@ -956,7 +957,7 @@ namespace Katana {
         Anabatic::GCell* dogLegGCell = Session::getGCellUnder( breakPoint.getX(), breakPoint.getY() );
         if (dogLegGCell) {
           if (segment->canDogleg(dogLegGCell)) {
-            success = segment->makeDogleg(dogLegGCell,Flags::NoFlags);
+            success = segment->makeDogleg(dogLegGCell,nullptr,Flags::NoFlags);
           }
         } else {
           cerr << Bug( "No GCell under target %s for:\n      %s."

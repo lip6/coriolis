@@ -632,8 +632,8 @@ namespace Anabatic {
       setFlags( CntBadTopology );
     } else {
       if (delta > 1) {
-      //_segment = _segment->makeDogleg( this );
-        _segment->makeDogleg( this );
+        AutoSegment* parallel = nullptr;
+        _segment->makeDogleg( this, parallel );
         delta = abssub( anchorDepth, rg->getLayerDepth( _segment->getLayer() ) );
         cdebug_log(145,0) << "Delta: " << delta << " Update seg: " << _segment << endl;
       }

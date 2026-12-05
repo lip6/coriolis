@@ -526,8 +526,7 @@ namespace Katana {
     if (segment->isUnbreakable()) return getConfiguration()->getRipupLimit( Configuration::StrapRipupLimit );
     if (segment->isShortNet   ()) return getConfiguration()->getRipupLimit( Configuration::ShortNetRipupLimit );
     if (segment->isGlobal     ()) {
-      vector<GCell*> gcells;
-      segment->getGCells( gcells );
+      GCellsSegments& gcells = GCellsSegments::create( segment, GCellsSegments::ShortLived );
       if (gcells.size() > 2)
         return getConfiguration()->getRipupLimit( Configuration::LongGlobalRipupLimit );
       return getConfiguration()->getRipupLimit( Configuration::GlobalRipupLimit );

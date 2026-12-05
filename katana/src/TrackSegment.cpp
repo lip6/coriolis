@@ -289,54 +289,6 @@ namespace Katana {
   }
 
 
-  size_t  TrackSegment::getGCells ( vector<GCell*>& gcells ) const
-  {
-    vector<GCell*>().swap( gcells );
-
-    Flags  direction   = getDirection();
-    GCell* sourceGCell = base()->getAutoSource()->getGCell();
-    GCell* targetGCell = base()->getAutoTarget()->getGCell();
-
-    cdebug_log(155,0) << "getGCells(): sourceGCell: " << sourceGCell << endl;
-    cdebug_log(155,0) << "getGCells(): targetGCell: " << targetGCell << endl;
-
-    for ( AutoSegment* segment : base()->getAligneds() ) {
-      cdebug_log(155,0) << "| " << segment << endl;
-
-      Anabatic::GCell* gcell = segment->getAutoSource()->getGCell();
-      if (isLess(gcell,sourceGCell,direction)) {
-        sourceGCell = gcell;
-        cdebug_log(155,0) << "getGCells(): new sourceGCell: " << sourceGCell << endl;
-      }
-
-      gcell = segment->getAutoTarget()->getGCell();
-      if (isGreater(gcell,targetGCell,direction)) {
-        targetGCell = gcell;
-        cdebug_log(155,0) << "getGCells(): new targetGCell: " << targetGCell << endl;
-      }
-    }
-
-    if (not sourceGCell or not targetGCell) return 0;
-    if (not sourceGCell) { gcells.push_back( targetGCell ); return 1; }
-    if (not targetGCell) { gcells.push_back( sourceGCell ); return 1; }
-
-    Flags      side = (direction & Flags::Horizontal) ? Flags::EastSide : Flags::NorthSide;
-    DbU::Unit  axis = getAxis();
-    cdebug_log(155,0) << "* dir:" << side._getString() << " @" << DbU::getValueString(axis) << endl;
-
-    gcells.push_back( sourceGCell );
-    while ( sourceGCell != targetGCell ) {
-      sourceGCell = sourceGCell->getNeighborAt( direction, axis );
-      cdebug_log(155,0) << "| " << sourceGCell << endl;
-      if (not sourceGCell) break;
-
-      gcells.push_back( sourceGCell );
-    }
-
-    return gcells.size();
-  }
-
-
   size_t  TrackSegment::getPerpandicularsBound ( set<TrackElement*>& bounds )
   {
     bounds.clear ();
@@ -748,22 +700,22 @@ namespace Katana {
     cdebug_log(159,0) << "TrackSegment::canDogleg()" << endl;
 
     if (not isLocal()) {
-      cdebug_log(159,0) << "Failed: is not local." << endl;
+      cdebug_log(159,0) << "  Failed: is not local." << endl;
       return false;
     }
 
     if (isFixed()) {
-      cdebug_log(159,0) << "Failed: is fixed." << endl;
+      cdebug_log(159,0) << "  Failed: is fixed." << endl;
       return false;
     }
 
     if (isRouted()) {
-      cdebug_log(159,0) << "Failed: belongs to an already routed net." << endl;
+      cdebug_log(159,0) << "  Failed: belongs to an already routed net." << endl;
       return false;
     }
 
     if (isSlackened()) {
-      cdebug_log(159,0) << "Failed: is local & slackened." << endl;
+      cdebug_log(159,0) << "  Failed: is local & slackened." << endl;
       return false;
     }
 
@@ -774,7 +726,7 @@ namespace Katana {
 
     if (getDepth() < 3) {
       if (getBreakLevel() and (getLength() / getBreakLevel() < Session::getSliceHeight())) {
-        cdebug_log(159,0) << "Failed: minimum frag. length reached (M2-M3) "
+        cdebug_log(159,0) << "  Failed: minimum frag. length reached (M2-M3) "
                           << DbU::getValueString( getLength() )
                           << "/" << getBreakLevel()
                           << endl;
@@ -784,7 +736,7 @@ namespace Katana {
 
     if (isGlobal() and (getDepth() > 2)) {
       if (getBreakLevel() and (getLength() / getBreakLevel() < 4*Session::getSliceHeight())) {
-        cdebug_log(159,0) << "Failed: minimum frag. length reached (M4+) "
+        cdebug_log(159,0) << "  Failed: minimum frag. length reached (M4+) "
                           << DbU::getValueString( getLength() )
                           << "/" << getBreakLevel()
                           << endl;
@@ -792,11 +744,12 @@ namespace Katana {
       }
     }
 
+    cdebug_log(159,0) << "  true" << endl;
     return true;
   }
 
 
-  bool  TrackSegment::canDogleg ( Anabatic::GCell* doglegGCell, Flags flags )
+  bool  TrackSegment::canDogleg ( Anabatic::GCell* doglegGCell, GCellsSegments& gcells, Flags flags )
   {
     cdebug_log(159,1) << "TrackSegment::canDogleg(GCell*) " << doglegGCell << endl;
 
@@ -857,26 +810,36 @@ namespace Katana {
       }
     }
 
-    vector<Anabatic::GCell*> gcells;
-    if (not getGCells(gcells)) {
+    if (gcells.empty()) {
       cdebug_log(159,0) << "getGCell() has gone wrong." << endl;
       cdebug_tabw(159,-1);
       return false;
     }
 
-    cdebug_log(159,0) << "Source: " << *gcells.begin () << endl;
-    cdebug_log(159,0) << "Target: " << *gcells.rbegin() << endl;
+    size_t  doglegIndex = gcells.find( doglegGCell );
+    if (doglegIndex == GCellsSegments::npos) {
+      cerr << Error( "TrackSegment::canDogleg(): dogleg GCell not found under segment span.\n"
+                     "        * %s\n"
+                     "        * %s"
+                   , getString(this       ).c_str()
+                   , getString(doglegGCell).c_str() ) << endl;
+      cdebug_tabw(159,-1);
+      return false;
+    }
+    
+    AutoSegment* breakSegment = gcells.segmentAt( doglegIndex );
+    cdebug_log(159,0) << "breakSegment= " << breakSegment << endl;
 
-    AutoContact* acSource = base()->getAutoSource();
-    AutoContact* acTarget = base()->getAutoTarget();
-    if (gcells[0] == doglegGCell) {
+    AutoContact* acSource = breakSegment->getAutoSource();
+    AutoContact* acTarget = breakSegment->getAutoTarget();
+    if (doglegIndex == 0) {
       if (acSource->isHDogleg() or acSource->isVDogleg()) {
         cdebug_log(159,0) << "false: Source perpandicular already has a dogleg." << endl;
         cdebug_tabw(159,-1);
         return false;
       }
     }
-    if (gcells[gcells.size()-1] == doglegGCell) {
+    if (doglegIndex+1 == gcells.size()) {
       if (acTarget->isHDogleg() or acTarget->isVDogleg()) {
         cdebug_log(159,0) << "false: Target perpandicular already has a dogleg." << endl;
         cdebug_tabw(159,-1);
@@ -884,38 +847,26 @@ namespace Katana {
       }
     }
 
-    bool isGCellInside = false;
-    for ( size_t igcell=0 ; igcell<gcells.size() ; ++igcell ) {
-      if (doglegGCell != gcells[igcell]) continue;
-
-      isGCellInside = true;
-      if (igcell == 0) {
-        if (hasSourceDogleg()) {
-          if (flags & Flags::AllowDoglegReuse) return true;
-
-          cdebug_log(159,0) << "false: Cannot dogleg again in source GCell." << endl;
-          cdebug_tabw(159,-1);
-          return false;
-        }
-      }
-
-      if (hasTargetDogleg() and (igcell == gcells.size()-1)) {
-        if (flags & Flags::AllowDoglegReuse) {
-          cdebug_log(159,0) << "true" << endl;
-          cdebug_tabw(159,-1);
-          return true;
-        }
-
-        cdebug_log(159,0) << "false: Cannot dogleg again in target GCell." << endl;
+    if ((doglegIndex == 0) and hasSourceDogleg()) {
+      if (flags & Flags::AllowDoglegReuse) {
+        cdebug_log(159,0) << "true" << endl;
         cdebug_tabw(159,-1);
-        return false;
+        return true;
       }
-
-      break;
+        
+      cdebug_log(159,0) << "false: Cannot dogleg again in source GCell." << endl;
+      cdebug_tabw(159,-1);
+      return false;
     }
 
-    if (not isGCellInside) {
-      cdebug_log(159,0) << "false: dogleg GCell is outside segment support (go outside GCell active)." << endl;
+    if ((doglegIndex+1 == gcells.size()) and hasTargetDogleg()) {
+      if (flags & Flags::AllowDoglegReuse) {
+        cdebug_log(159,0) << "true" << endl;
+        cdebug_tabw(159,-1);
+        return true;
+      }
+
+      cdebug_log(159,0) << "false: Cannot dogleg again in target GCell." << endl;
       cdebug_tabw(159,-1);
       return false;
     }
@@ -1003,15 +954,16 @@ namespace Katana {
   }
   
 
-  TrackElement* TrackSegment::makeDogleg ()
+  bool  TrackSegment::makeDogleg ()
   {
-    Anabatic::AutoContact* source = _base->getAutoSource();
-    Anabatic::AutoContact* target = _base->getAutoTarget();
-    Anabatic::GCell*       gcell  = _base->getAutoSource()->getGCell();
+    cdebug_log(159,0) << "TrackSegment::makeDogleg() " << this << endl;
 
-    TrackElement* dogleg   = nullptr;
-    TrackElement* parallel = nullptr;
-    makeDogleg( gcell, dogleg, parallel, Flags::NoFlags );
+    Anabatic::AutoContact* source   = _base->getAutoSource();
+    Anabatic::AutoContact* target   = _base->getAutoTarget();
+    Anabatic::GCell*       gcell    = _base->getAutoSource()->getGCell();
+    TrackElement*          dogleg   = nullptr;
+    TrackElement*          parallel = nullptr;
+    makeDogleg( gcell, nullptr, dogleg, parallel, Flags::NoFlags );
 
     if (dogleg) {
       if (source->isTerminal() xor target->isTerminal()) {
@@ -1024,35 +976,42 @@ namespace Katana {
         dogleg->setAxis( axis );
       }
     }
-    return dogleg;
+    return (dogleg != nullptr);
   }
 
 
-  TrackElement* TrackSegment::makeDogleg ( Anabatic::GCell* dogLegGCell
-                                         , TrackElement*&   perpandicular
-                                         , TrackElement*&   parallel
-                                         , Flags            flags
-                                         )
+  bool  TrackSegment::makeDogleg ( Anabatic::GCell* dogLegGCell
+                                 , AutoSegment*     breakSegment
+                                 , TrackElement*&   perpandicular
+                                 , TrackElement*&   parallel
+                                 , Flags            flags
+                                 )
   {
     cdebug_log(159,1) << "TrackSegment::makeDogleg(GCell*)" << endl;
     cdebug_log(159,0) << "Break in: " << dogLegGCell << endl;
     cdebug_log(159,0) << "Flags: " << flags << endl;
 
-    base()->makeDogleg( dogLegGCell, flags|Flags::IncBreakLevel );
+    if (not breakSegment) breakSegment = base();
+    breakSegment->makeDogleg( dogLegGCell, flags|Flags::IncBreakLevel );
     _postDoglegs( perpandicular, parallel );
 
     cdebug_tabw(159,-1);
-    return perpandicular;
+    return (perpandicular != nullptr);
   }
 
 
-  Flags  TrackSegment::makeDogleg ( Interval interval, TrackElement*& perpandicular, TrackElement*& parallel, Flags flags )
+  bool  TrackSegment::makeDogleg ( Interval       interval
+                                 , TrackElement*& perpandicular
+                                 , TrackElement*& parallel
+                                 , Flags          flags )
   {
-    perpandicular = NULL;
-    parallel      = NULL;
+    perpandicular = nullptr;
+    parallel      = nullptr;
 
     cdebug_log(159,0) << "TrackSegment::makeDogleg(Interval)" << endl;
-    flags |= base()->makeDogleg( interval, Flags::IncBreakLevel );
+    cdebug_log(159,0) << interval << endl;
+
+    flags |= base()->makeDoglegI( interval, Flags::IncBreakLevel );
     _postDoglegs( perpandicular, parallel );
 
     if (flags & Flags::ShortDogleg) {
@@ -1060,7 +1019,7 @@ namespace Katana {
       Session::addShortDogleg( this, parallel );
     }
 
-    return flags;
+    return (perpandicular != nullptr);
   }
 
 
@@ -1264,6 +1223,151 @@ namespace Katana {
     record->add( getSlot( "_symmetric",  _symmetric ) );
     record->add( getSlot( "_flags"    ,  _flags     ) );
     return record;
+  }
+
+
+// -------------------------------------------------------------------
+// Class  :  "GCellsSegments".
+
+  std::vector<GCellsSegments*>  GCellsSegments::_pool;
+  GCellsSegments                GCellsSegments::_shortLived;
+
+
+  GCellsSegments&  GCellsSegments::create ( const TrackElement* seed, uint32_t flags )
+  {
+    if (not seed)
+      throw Error( "GCellsSegments::create(): NULL seed argument is forbidden." );
+
+    // if (flags & ShortLived) {
+    //   if (_shortLived.seed() != seed)
+    //     _shortLived._setSeed( seed );
+    //   return _shortLived;
+    // }
+
+    if (_pool.empty()) {
+      for ( size_t i=0 ; i<CacheSize ; ++i )
+        _pool.push_back( new GCellsSegments( nullptr ));
+    }
+
+    size_t emptySlot = CacheSize;
+    for ( size_t i=0 ; i<CacheSize ; ++i ) {
+      if (_pool[i]->seed() == static_cast<const TrackSegment*>(seed)) return *(_pool[i]);
+      if (not _pool[i]->seed()) emptySlot = i;
+    }
+    if (emptySlot >= CacheSize) {
+      throw Error( "GCellSegments::create(): Overloaded cache, more than %u entries."
+                 , CacheSize );
+    }
+    _pool[ emptySlot ]->_setSeed( seed );
+    return *(_pool[ emptySlot ]);
+  }
+
+
+  void  GCellsSegments::_initialize ()
+  {
+    if (_isInitialized()) return;
+    _flags |= Initialized;
+
+    cdebug_log(159,1) << "GCellsSegments::_initialize() " << _segment << endl;
+    if (not _segment) return;
+
+    Flags                direction   = _segment->getDirection();
+    AutoSegment*         base        = _segment->base();
+    GCell*               sourceGCell = base->getAutoSource()->getGCell();
+    GCell*               targetGCell = base->getAutoTarget()->getGCell();
+    vector<AutoSegment*> aligneds;
+
+    cdebug_log(159,0) << "getGCells(): sourceGCell: " << sourceGCell << endl;
+    cdebug_log(159,0) << "getGCells(): targetGCell: " << targetGCell << endl;
+
+    if (not _segment->isGlobal()) {
+      if (not sourceGCell or not targetGCell) {
+        cdebug_tabw(159,-1);
+        DebugSession::close();
+        return;
+      }
+      if (not sourceGCell) {
+        _gcells.push_back( make_pair( targetGCell, base ));
+        cdebug_tabw(159,-1);
+        DebugSession::close();
+        return;
+      }
+      _gcells.push_back( make_pair( sourceGCell, base ));
+      cdebug_tabw(159,-1);
+      DebugSession::close();
+      return;
+    } else {
+      aligneds.push_back( base );
+    }
+
+    Flags      side = (direction & Flags::Horizontal) ? Flags::EastSide : Flags::NorthSide;
+    DbU::Unit  axis = _segment->getAxis();
+    cdebug_log(159,0) << "* dir:" << side._getString() << " @" << DbU::getValueString(axis) << endl;
+
+    if (not base->isNotAligned()) {
+      for ( AutoSegment* segment : base->getAligneds() ) {
+        cdebug_log(159,0) << "| " << segment << endl;
+        if (not segment->isGlobal()) continue;
+        aligneds.push_back( segment );
+      
+        Anabatic::GCell* gcell = segment->getAutoSource()->getGCell();
+        if (isLess(gcell,sourceGCell,direction)) {
+          sourceGCell = gcell;
+          cdebug_log(159,0) << "getGCells(): new sourceGCell: " << sourceGCell << endl;
+        }
+      
+        gcell = segment->getAutoTarget()->getGCell();
+        if (isGreater(gcell,targetGCell,direction)) {
+          targetGCell = gcell;
+          cdebug_log(159,0) << "getGCells(): new targetGCell: " << targetGCell << endl;
+        }
+      }
+      sort( aligneds.begin(), aligneds.end(), AutoSegment::CompareBySourceU() );
+    }
+
+    if (aligneds.empty()) {
+      _gcells.push_back( make_pair( sourceGCell, base ));
+      while ( sourceGCell != targetGCell ) {
+        sourceGCell = sourceGCell->getNeighborAt( direction, axis );
+        cdebug_log(159,0) << "| " << sourceGCell << endl;
+        if (not sourceGCell) break;
+        _gcells.push_back( make_pair( sourceGCell, base ));
+      }
+      cdebug_tabw(159,-1);
+      DebugSession::close();
+      return;
+    }
+
+    size_t iAligneds = 0;
+    _gcells.push_back( make_pair( sourceGCell, aligneds[iAligneds] ));
+    while ( sourceGCell != targetGCell ) {
+      sourceGCell = sourceGCell->getNeighborAt( direction, axis );
+      cdebug_log(159,0) << "| " << sourceGCell << endl;
+      if (not sourceGCell) break;
+      cdebug_log(159,0) << "  targetU=" << DbU::getValueString(aligneds[iAligneds]->getTargetU())
+                        << " (" << aligneds[iAligneds]->getTargetU() << ")" << endl;
+      cdebug_log(159,0) << "  VMin=" << DbU::getValueString(sourceGCell->getSide(direction).getVMin())
+                        << " (" << sourceGCell->getSide(direction).getVMin() << ")" << endl;
+      Interval gcellSide = sourceGCell->getSide(direction);
+      if (gcellSide.contains( aligneds[iAligneds]->getTargetU())) {
+        if (iAligneds+1 < aligneds.size()) {
+          if (aligneds[iAligneds]->getLength() < aligneds[iAligneds+1]->getLength()) {
+            _gcells.push_back( make_pair( sourceGCell, aligneds[iAligneds++] ));
+          } else {
+            _gcells.push_back( make_pair( sourceGCell, aligneds[++iAligneds] ));
+          }
+          continue;
+        }
+      }
+      _gcells.push_back( make_pair( sourceGCell, aligneds[iAligneds] ));
+      // if (aligneds[iAligneds]->getTargetU() < gcellSide.getVMin())
+      //   if (iAligneds+1 < aligneds.size())
+      //     ++iAligneds;
+      // _gcells.push_back( make_pair( sourceGCell, aligneds[iAligneds] ));
+    }
+
+    cdebug_tabw(159,-1);
+    return;
   }
 
 

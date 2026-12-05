@@ -269,13 +269,12 @@ namespace Anabatic {
           if (_vertical1->isNonPref() xor _horizontal1->isNonPref())
             updateH1 = _vertical1->isNonPref();
           
+          AutoSegment* parallel = nullptr;
           if (updateH1) {
-          //_horizontal1 = static_cast<AutoHorizontal*>( _horizontal1->makeDogleg(this) );
-            _horizontal1->makeDogleg(this);
+            _horizontal1->makeDogleg( this, parallel );
             cdebug_log(145,0) << "Update h1: " << _horizontal1 << endl;
           } else /*if (_vertical1->isInvalidatedLayer())*/ {
-          //_vertical1 = static_cast<AutoVertical*>( _vertical1->makeDogleg(this) );
-            _vertical1->makeDogleg(this);
+            _vertical1->makeDogleg( this, parallel );
             cdebug_log(145,0) << "Update v1: " << _vertical1 << endl;
           }
           depthH1      = rg->getLayerDepth( _horizontal1->getLayer() );

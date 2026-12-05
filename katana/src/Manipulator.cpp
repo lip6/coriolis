@@ -16,7 +16,6 @@
 
 #include "hurricane/DebugSession.h"
 #include "hurricane/Bug.h"
-#include "katana/TrackSegment.h"
 #include "katana/Track.h"
 #include "katana/Tracks.h"
 #include "katana/DataNegociate.h"
@@ -91,6 +90,7 @@ namespace Katana {
     , _data   (NULL)
     , _event  (NULL)
     , _fsm    (S)
+    , _gcells (GCellsSegments::create( dynamic_cast<TrackSegment*>(segment), 0 ))
   {
     if (not _segment)
       throw Error( "Manipulator::Manipulator(): cannot build upon a NULL TrackElement." );
@@ -222,7 +222,7 @@ namespace Katana {
           TrackElement* parallel = Session::lookup( perpandiculars[i]->base()->getNonPrefPerpand( terminal, flags ));
           cdebug_log(159,0) << "parallel " << parallel << endl;
           if (parallel and (ignoreGLength or (parallel->getLength() < promoteLength)) and (parallel->getBreakLevel() < 2)) {
-            parallel->makeDogleg( terminal->getGCell(), flags );
+            parallel->makeDogleg( terminal->getGCell(), nullptr, flags );
             nonPrefFounds = true;
           }
         } else if (perpandiculars[i]->isFixedAxis()) {
@@ -249,7 +249,7 @@ namespace Katana {
         AutoContact*  terminal = nullptr;
         TrackElement* parallel = Session::lookup( perpandiculars[i]->base()->getNonPrefPerpand( terminal, flags ));
         if (parallel and (ignoreGLength or (parallel->getLength() < promoteLength)) and (parallel->getBreakLevel() < 2)) {
-          parallel->makeDogleg( terminal->getGCell(), Flags::NoFlags );
+          parallel->makeDogleg( terminal->getGCell(), nullptr, Flags::NoFlags );
           nonPrefFounds = true;
           continue;
         }
@@ -371,13 +371,10 @@ namespace Katana {
     bool expand = _segment->isGlobal() and (flags&AllowExpand);
     cdebug_log(159,0) << "Expand:" << expand << endl;
 
-    vector<GCell*> gcells;
-    _segment->getGCells( gcells );
-
-    if (gcells.size() < 2) {
+    if (_gcells.size() < 2) {
       cerr << Bug( "relax() Cannot break %s,\n      only in %s."
                  , getString(_segment).c_str()
-                 , getString(gcells[0]).c_str()
+                 , getString(_gcells.gcellAt(0)).c_str()
                  ) << endl;
       cdebug_tabw(159,-1);
       return false;
@@ -386,14 +383,14 @@ namespace Katana {
     uint32_t  depth = Session::getRoutingGauge()->getLayerDepth(_segment->getLayer());
     Interval  uside;
     size_t    dogLegCount  = 0;
-    size_t    iminconflict = gcells.size();
-    size_t    imaxconflict = gcells.size();
+    size_t    iminconflict = _gcells.size();
+    size_t    imaxconflict = _gcells.size();
     size_t    igcell;
 
   // Look for closest enclosing min & max GCells indexes.
-    for ( igcell=0 ; igcell<gcells.size() ; igcell++ ) {
-      uside = gcells[igcell]->getSide(_segment->getDirection());
-      cdebug_log(159,0) << "| " << igcell << " " << gcells[igcell] << " uside: " << uside << endl;
+    for ( igcell=0 ; igcell<_gcells.size() ; igcell++ ) {
+      uside = _gcells.gcellAt(igcell)->getSide(_segment->getDirection());
+      cdebug_log(159,0) << "| " << igcell << " " << _gcells.gcellAt(igcell) << " uside: " << uside << endl;
 
       if (uside.contains(interval.getVMin())) {
         iminconflict = igcell;
@@ -410,72 +407,72 @@ namespace Katana {
     bool minExpanded = false;
     bool maxExpanded = false;
     if (expand) {
-      if (iminconflict < gcells.size()) {
+      if (iminconflict < _gcells.size()) {
       //cdebug_log(159,0) << "Expand min" << endl;
 
         size_t imindensity = 0;
         for ( size_t iexpand=1 ; iexpand<iminconflict ; ++iexpand ) {
-          if (not _segment->canDogleg(gcells[iexpand],Flags::AllowDoglegReuse)) continue;
+          if (not _segment->canDogleg(_gcells.gcellAt(iexpand),_gcells,Flags::AllowDoglegReuse)) continue;
 
           // cdebug_log(159,0) << "<GCell [" << iexpand << "]> Density "
           //             << "Density " << Session::getRoutingGauge()->getRoutingLayer(depth)->getName()
-          //             << " min. dens.:" << gcells[imindensity]->getDensity(depth)
-          //             << " exp. dens.:" << gcells[iexpand    ]->getDensity(depth)
+          //             << " min. dens.:" << _gcells.gcellAt(imindensity)->getDensity(depth)
+          //             << " exp. dens.:" << _gcells.gcellAt(iexpand    )->getDensity(depth)
           //             << endl;
 
-          if (gcells[imindensity]->getDensity(depth) - gcells[iexpand]->getDensity(depth) > 1e-3) {
+          if (_gcells.gcellAt(imindensity)->getDensity(depth) - _gcells.gcellAt(iexpand)->getDensity(depth) > 1e-3) {
             imindensity = iexpand;
           //cdebug_log(159,0) << "Accepted expand " << imindensity << endl;
           }
         }
 
         if (iminconflict != imindensity) minExpanded = true;
-        iminconflict = (imindensity>0) ? imindensity : gcells.size();
+        iminconflict = (imindensity>0) ? imindensity : _gcells.size();
       }
 
-      if (imaxconflict < gcells.size()) {
+      if (imaxconflict < _gcells.size()) {
       //cdebug_log(159,0) << "Expand max" << endl;
 
         size_t imindensity = imaxconflict;
-        for ( size_t iexpand=imaxconflict+1 ; iexpand<gcells.size() ; ++iexpand ) {
-          if (not _segment->canDogleg(gcells[iexpand],Flags::AllowDoglegReuse)) continue;
+        for ( size_t iexpand=imaxconflict+1 ; iexpand<_gcells.size() ; ++iexpand ) {
+          if (not _segment->canDogleg(_gcells.gcellAt(iexpand),_gcells,Flags::AllowDoglegReuse)) continue;
 
           // cdebug_log(159,0) << "<GCell [" << iexpand << "]> Density "
           //             << Session::getRoutingGauge()->getRoutingLayer(depth)->getName()
-          //             << " min. dens.:" << gcells[imindensity]->getDensity(depth)
-          //             << " exp. dens.:" << gcells[iexpand    ]->getDensity(depth)
+          //             << " min. dens.:" << _gcells.gcellAt(imindensity)->getDensity(depth)
+          //             << " exp. dens.:" << _gcells.gcellAt(iexpand    )->getDensity(depth)
           //             << endl;
 
-          if (gcells[imindensity]->getDensity(depth) - gcells[iexpand]->getDensity(depth) > 1e-3) {
+          if (_gcells.gcellAt(imindensity)->getDensity(depth) - _gcells.gcellAt(iexpand)->getDensity(depth) > 1e-3) {
             imindensity = iexpand;
           //cdebug_log(159,0) << "Accepted expand " << imindensity << endl;
           }
         }
         
         if (imindensity != imaxconflict) maxExpanded = true;
-        imaxconflict = (imindensity < gcells.size()) ? imindensity : gcells.size();
+        imaxconflict = (imindensity < _gcells.size()) ? imindensity : _gcells.size();
       }
     }
     cdebug_log(159,0) <<   "minExpanded:" << minExpanded << " (" << iminconflict
                 << ") maxExpanded:" << maxExpanded << " (" << imaxconflict << ")" << endl;
 
   // Check for full enclosure.
-    if (  ( (iminconflict == gcells.size()) and (imaxconflict == gcells.size()  ) )
-       or ( (iminconflict == 0)             and (imaxconflict == gcells.size()-1) )) {
+    if (  ( (iminconflict == _gcells.size()) and (imaxconflict == _gcells.size()  ) )
+       or ( (iminconflict ==  0)             and (imaxconflict == _gcells.size()-1) )) {
       cinfo << "[INFO] Manipulator::relax(): Segment fully enclosed in interval." << endl;
       cdebug_tabw(159,-1);
       return false;
     }
 
   // Suppress min/max if it's the first/last.
-    if ((iminconflict < gcells.size()) and (imaxconflict == gcells.size()-1)) imaxconflict = gcells.size();
-    if ((imaxconflict < gcells.size()) and (iminconflict == 0))               iminconflict = gcells.size();
+    if ((iminconflict < _gcells.size()) and (imaxconflict == _gcells.size()-1)) imaxconflict = _gcells.size();
+    if ((imaxconflict < _gcells.size()) and (iminconflict == 0))                iminconflict = _gcells.size();
 
   // Compute number of doglegs and nature of the *first* dogleg.
   // (first can be min or max, second can only be max)
     bool firstDoglegIsMin = false;
-    if (iminconflict < gcells.size()) { dogLegCount++; firstDoglegIsMin = true; }
-    if (imaxconflict < gcells.size())   dogLegCount++;
+    if (iminconflict < _gcells.size()) { dogLegCount++; firstDoglegIsMin = true; }
+    if (imaxconflict < _gcells.size())   dogLegCount++;
     
     switch ( dogLegCount ) {
       case 2:
@@ -484,7 +481,7 @@ namespace Katana {
           if (iminconflict == 0) {
           // First dogleg is max.
             dogLegCount--;
-          } else if (iminconflict == gcells.size()-1) {
+          } else if (iminconflict == _gcells.size()-1) {
             dogLegCount--;
             firstDoglegIsMin = true;
           } else {
@@ -504,15 +501,15 @@ namespace Katana {
 
   // Check of "min is less than one track close the edge" (while not expanded).
   // AND we are on the first GCell AND there's one dogleg only.
-    if (not minExpanded and (iminconflict == 0) and (imaxconflict == gcells.size())) {
+    if (not minExpanded and (iminconflict == 0) and (imaxconflict == _gcells.size())) {
       cdebug_log(159,0) << "Cannot break in first GCell only." << endl;
       cdebug_tabw(159,-1);
       return false;
     }
 
   // Check of "min is less than one track close the edge" (while not expanded).
-    if ( /*not minExpanded and*/ (iminconflict > 0) and (iminconflict < gcells.size()) ) {
-      uside = gcells[iminconflict-1]->getSide(_segment->getDirection());
+    if ( /*not minExpanded and*/ (iminconflict > 0) and (iminconflict < _gcells.size()) ) {
+      uside = _gcells.gcellAt(iminconflict-1)->getSide(_segment->getDirection());
       cdebug_log(159,0) << "GCell Edge Comparison (min): " << uside
                   << " vs. " << DbU::getValueString(interval.getVMin()) << endl;
     // Ugly: One lambda shrink.
@@ -523,15 +520,15 @@ namespace Katana {
     }
 
   // Check if there is only one dogleg AND it's the last one.
-    if (not maxExpanded and (iminconflict == gcells.size()) and (imaxconflict == gcells.size()-1)) {
+    if (not maxExpanded and (iminconflict == _gcells.size()) and (imaxconflict == _gcells.size()-1)) {
       cdebug_log(159,0) << "Cannot break in last GCell only." << endl;
       cdebug_tabw(159,-1);
       return false;
     }
 
   // Check of "max is less than one track close the edge" (while not expanded).
-    if ((imaxconflict < gcells.size()-1)) {
-      uside = gcells[imaxconflict+1]->getSide( _segment->getDirection() );
+    if ((imaxconflict < _gcells.size()-1)) {
+      uside = _gcells.gcellAt(imaxconflict+1)->getSide( _segment->getDirection() );
       cdebug_log(159,0) << "GCell Edge Comparison (max): " << uside
                   << " vs. " << DbU::getValueString(interval.getVMax()) << endl;
       if (interval.getVMax()+getPPitch() >= uside.getVMin()) {
@@ -541,8 +538,8 @@ namespace Katana {
       }
     }
 
-    size_t ifirstDogleg  = gcells.size();
-    size_t isecondDogleg = gcells.size();
+    size_t ifirstDogleg  = _gcells.size();
+    size_t isecondDogleg = _gcells.size();
     if (not firstDoglegIsMin) {
       ifirstDogleg = imaxconflict;
     } else {
@@ -555,27 +552,28 @@ namespace Katana {
     TrackElement*     segment1     = NULL;
     TrackElement*     segment2     = NULL;
     Track*            track        = _segment->getTrack();
-    Anabatic::GCell*  dogLegGCell  = gcells[ifirstDogleg];
+    Anabatic::GCell*  dogLegGCell  = _gcells.gcellAt  (ifirstDogleg);
+    AutoSegment*      breakSegment = _gcells.segmentAt(ifirstDogleg);
     TrackElement*     dogleg       = NULL;
     DbU::Unit         doglegAxis;
     bool              doglegReuse1 = false;
     bool              doglegReuse2 = false;
 
   // Try to reuse existing dogleg if broken at either end.
-    if (ifirstDogleg == 0)               dogleg = _segment->getSourceDogleg();
-    if (ifirstDogleg == gcells.size()-1) dogleg = _segment->getTargetDogleg();
+    if (ifirstDogleg == 0)                dogleg = _segment->getSourceDogleg();
+    if (ifirstDogleg == _gcells.size()-1) dogleg = _segment->getTargetDogleg();
     if (dogleg) {
       cdebug_log(159,0) << "Reusing dogleg." << endl;
       doglegReuse1 = true;
       segment1     = _segment;
     } else {
     // Try to create a new dogleg.
-      if (not _segment->canDogleg(dogLegGCell)) {
+      if (not _segment->canDogleg(dogLegGCell,_gcells)) {
         cdebug_log(159,0) << "Cannot create FIRST dogleg." << endl;
         cdebug_tabw(159,-1);
         return false;
       }
-      if (not _segment->makeDogleg( dogLegGCell, dogleg, segment1, Flags::NoFlags )) {
+      if (not _segment->makeDogleg( dogLegGCell, breakSegment, dogleg, segment1, Flags::NoFlags )) {
         cdebug_log(159,0) << "FIRST makeDogleg() call failed (BUG)." << endl;
         cdebug_tabw(159,-1);
         return false;
@@ -611,32 +609,32 @@ namespace Katana {
       cdebug_log(159,0) << "Dogleg has no RoutingEvent yet." << endl;
     }
 
-  // Making second dogleg.
     if (dogLegCount > 1) {
       cdebug_log(159,0) << "Making SECOND dogleg at " << isecondDogleg
-                  << " on " << segment1 << endl;
+                        << " on " << segment1 << endl;
       
-      dogleg      = NULL;
-      dogLegGCell = gcells[isecondDogleg];
+      dogleg       = NULL;
+      dogLegGCell  = _gcells.gcellAt  (isecondDogleg);
+      breakSegment = _gcells.segmentAt(isecondDogleg);
 
       if (ifirstDogleg == isecondDogleg) {
         cdebug_log(159,0) << "Double break in same GCell." << endl;
         segment1->setFlags( TElemSourceDogleg );
       }
 
-      if (isecondDogleg == gcells.size()-1) dogleg = segment1->getTargetDogleg();
+      if (isecondDogleg == _gcells.size()-1) dogleg = segment1->getTargetDogleg();
       if (dogleg) {
         cdebug_log(159,0) << "Reusing dogleg." << endl;
         doglegReuse2 = true;
         segment2     = segment1;
       } else {
       // Try to create a new dogleg.
-        if (not segment1->canDogleg(dogLegGCell)) {
+        if (not segment1->canDogleg(dogLegGCell,_gcells)) {
           cdebug_log(159,0) << "Cannot create SECOND dogleg." << endl;
           cdebug_tabw(159,-1);
           return false;
         }
-        if (not segment1->makeDogleg( dogLegGCell, dogleg, segment2, Flags::NoFlags )) {
+        if (not segment1->makeDogleg( dogLegGCell, nullptr, dogleg, segment2, Flags::NoFlags )) {
           cdebug_log(159,0) << "SECOND makeDogleg() call failed (BUG)." << endl;
           cdebug_tabw(159,-1);
           return false;
@@ -723,29 +721,31 @@ namespace Katana {
     if (_segment->getLayer() != Session::getRoutingGauge()->getRoutingLayer(1)) return false;
 
     cdebug_tabw(159,1);
-    vector<GCell*> gcells;
-    _segment->getGCells( gcells );
 
-    if (gcells.size() < 2) {
+    if (_gcells.size() < 2) {
       cerr << Bug( "relax() Cannot break %s,\n      only in %s."
                  , getString(_segment).c_str()
-                 , getString(gcells[0]).c_str()
+                 , getString(_gcells.gcellAt(0)).c_str()
                  ) << endl;
       cdebug_tabw(159,-1);
       return false;
     }
 
-    GCell* candidate = gcells[1];
-    cdebug_log(159,0) << "[1] WDensity[1]=" << gcells[1]->getWDensity(1)
-                      << " " << gcells[1] << endl;
-    for ( size_t i = 2; i+1 < gcells.size() ; ++i ) {
+    GCell*       candidate    = _gcells.gcellAt  (1);
+    AutoSegment* breakSegment = _gcells.segmentAt(1);
+    cdebug_log(159,0) << "[1] WDensity[1]=" << _gcells.gcellAt(1)->getWDensity(1)
+                      << " " << _gcells.gcellAt(1) << endl;
+    for ( size_t i = 2; i+1 < _gcells.size() ; ++i ) {
+      GCell* current = _gcells.gcellAt( i );
       cdebug_log(159,0) << "[" << i
-                        << "] WDensity[1]=" << gcells[i]->getWDensity(1)
-                        <<  " WDensity[2]=" << gcells[i]->getWDensity(2)
-                        << " " << gcells[i] << endl;
-      if (gcells[i]->getWDensity(1) < 0.7) {
-        if (gcells[i]->getWDensity(2) < candidate->getWDensity(2))
-          candidate = gcells[i];
+                        << "] WDensity[1]=" << current->getWDensity(1)
+                        <<  " WDensity[2]=" << current->getWDensity(2)
+                        << " " << current << endl;
+      if (current->getWDensity(1) < 0.7) {
+        if (current->getWDensity(2) < candidate->getWDensity(2)) {
+          candidate    = current;
+          breakSegment = _gcells.segmentAt( i );
+        }
       }
     }
     if (candidate->getWDensity(1) < 0.7) {
@@ -757,7 +757,7 @@ namespace Katana {
         cdebug_tabw(159,-1);
         return false;
       }
-      if (not _segment->makeDogleg( candidate, dogleg, parallel, Flags::NoFlags )) {
+      if (not _segment->makeDogleg( candidate, breakSegment, dogleg, parallel, Flags::NoFlags )) {
         cdebug_log(159,0) << "makeDogleg() call failed (BUG)." << endl;
         cerr << "makeDogleg() call failed (BUG)." << endl;
         cdebug_tabw(159,-1);
@@ -1369,11 +1369,11 @@ namespace Katana {
 
   bool  Manipulator::makeDogleg ()
   {
-    cdebug_log(159,0) << "Manipulator::makeDogleg() " << _segment << endl; 
+    cdebug_log(159,1) << "Manipulator::makeDogleg() " << _segment << endl; 
 
-    if (    _segment->isFixed()) return false;
-    if (not _segment->isLocal()) return false;
-    if (_segment->getLength() < 5*getPitch()) return false;
+    if (    _segment->isFixed()) { cdebug_tabw(159,-1); return false; }
+    if (not _segment->isLocal()) { cdebug_tabw(159,-1); return false; }
+    if (_segment->getLength() < 5*getPitch()) { cdebug_tabw(159,-1); return false; }
 
     if (_fsm.getCosts().size()) {
       Track*    track    = _fsm.getTrack(0);
@@ -1397,23 +1397,24 @@ namespace Katana {
           overlap.merge( segment2->getCanonicalInterval() );
       }
 
-      if (not overlap.isEmpty() and makeDogleg(overlap)) return true;
+      if (not overlap.isEmpty() and makeDogleg(overlap)) { cdebug_tabw(159,-1); return true; }
     }
 
-    if (not _segment->canDogleg()) return false;
+    if (not _segment->canDogleg()) { cdebug_tabw(159,-1); return false; }
     _segment->makeDogleg();
 
+    cdebug_tabw(159,-1);
     return true;
   }
 
 
   bool  Manipulator::makeDogleg ( Interval overlap, Flags flags )
   {
-    cdebug_log(159,0) << "Manipulator::makeDogleg(Interval) " << _segment << endl; 
+    cdebug_log(159,1) << "Manipulator::makeDogleg(Interval) " << _segment << endl; 
     cdebug_log(159,0) << overlap << endl;
 
-    if (    _segment->isFixed  ()       ) return false;
-    if (not _segment->canDogleg(overlap)) return false;
+    if (    _segment->isFixed  ()       ) { cdebug_tabw(159,-1); return false; }
+    if (not _segment->canDogleg(overlap)) { cdebug_tabw(159,-1); return false; }
 
     TrackElement* dogleg   = NULL;
     TrackElement* parallel = NULL;
@@ -1436,9 +1437,11 @@ namespace Katana {
           cdebug_log(159,0) << "Forced to axis hint @" << DbU::getValueString(axisHint) << endl;
         }
       }
+      cdebug_tabw(159,-1);
       return true;
     }
 
+    cdebug_tabw(159,-1);
     return false;
   }
 
@@ -1450,26 +1453,27 @@ namespace Katana {
 
     if (_segment->isFixed()) return false;
 
-    vector<GCell*> gcells;
-    _segment->getGCells( gcells );
-
     size_t igcell = 0;
-    for ( ; igcell<gcells.size() ; igcell++ ) {
-      if (gcells[igcell]->getSide(_segment->getDirection()).contains(position))
+    for ( ; igcell<_gcells.size() ; igcell++ ) {
+      if (_gcells.gcellAt(igcell)->getSide(_segment->getDirection()).contains(position))
         break;
     }
-    if (igcell == gcells.size()) return false;
-    if (gcells[igcell]->isDevice()) {
-      if      (igcell > 0)               --igcell;
-      else if (igcell < gcells.size()-1) ++igcell;
+    if (igcell == _gcells.size()) return false;
+    if (_gcells.gcellAt(igcell)->isDevice()) {
+      if      (igcell > 0)                --igcell;
+      else if (igcell < _gcells.size()-1) ++igcell;
       else return false;
     }
     
-    if (not _segment->canDogleg(gcells[igcell])) return false;
+    if (not _segment->canDogleg(_gcells.gcellAt(igcell),_gcells)) return false;
 
-    TrackElement* dogleg   = NULL;
-    TrackElement* parallel = NULL;
-    _segment->makeDogleg( gcells[igcell], dogleg, parallel, Flags::NoFlags );
+    TrackElement* dogleg   = nullptr;
+    TrackElement* parallel = nullptr;
+    _segment->makeDogleg( _gcells.gcellAt  (igcell)
+                        , _gcells.segmentAt(igcell)
+                        , dogleg
+                        , parallel
+                        , Flags::NoFlags );
     return (dogleg != NULL);
   }
 
@@ -1566,7 +1570,7 @@ namespace Katana {
         if (parallel
            and (isMinimize or (parallel->getLength() < promoteLength))
            and (parallel->getBreakLevel() < 2)) {
-          parallel->makeDogleg( terminal->getGCell(), Flags::NoFlags );
+          parallel->makeDogleg( terminal->getGCell(), nullptr, Flags::NoFlags );
           return true;
         }
       }

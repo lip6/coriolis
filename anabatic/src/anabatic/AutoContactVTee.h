@@ -14,9 +14,7 @@
 // +-----------------------------------------------------------------+
 
 
-#ifndef  ANABATIC_AUTOCONTACT_VTEE_H
-#define  ANABATIC_AUTOCONTACT_VTEE_H
-
+#pragma   once
 #include  "anabatic/AutoContact.h"
 
 
@@ -64,6 +62,3 @@ namespace Anabatic {
 
 
 INSPECTOR_P_SUPPORT(Anabatic::AutoContactVTee);
-
-
-#endif  // ANABATIC_AUTOCONTACT_VTEE_H
