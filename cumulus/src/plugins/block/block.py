@@ -1300,7 +1300,7 @@ class Block ( object ):
                 core        = self.conf.core if self.conf.isCoreBlock else self.conf.cell
                 cbException = None
                 try:
-                    macroPlacement( core )
+                    macroPlacement( self, core )
                 except Exception as e:
                     cbException = ErrorMessage( 1, [ 'Block.doPnR(): An exception occured while calling the macroPLacement callback.'
                                                    , str(e) ] )
