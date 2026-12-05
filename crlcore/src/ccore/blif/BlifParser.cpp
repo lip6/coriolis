@@ -615,27 +615,29 @@ namespace {
         ostringstream message;
 
         if (net1->isPower()) {
-          message << "In model " << _cell->getName() << "\n          "
-                  << "Terminal " << net2->getName()
-                  << " is connected to POWER " << net1->getName()
-                  << " through the alias " << name1 << ".";
                      
           Net* one = newOne();
           if (one) net2->merge( one );
-          else
+          else {
+            message << "In model " << _cell->getName() << "\n          "
+                    << "Terminal " << net2->getName()
+                    << " is connected to POWER " << net1->getName()
+                    << " through the alias " << name1 << ".";
             message << "\n          (no tie high, connexion has been LEFT OPEN)";
+          }
         }
 
         if (net1->isGround()) {
-          message << "In model " << _cell->getName() << "\n          "
-                  << "Terminal " << net2->getName()
-                  << " is connected to GROUND " << net1->getName()
-                  << " through the alias " << name1 << ".";
                      
           Net* zero = newZero();
           if (zero) net2->merge( zero );
-          else
+          else {
+            message << "In model " << _cell->getName() << "\n          "
+                    << "Terminal " << net2->getName()
+                    << " is connected to GROUND " << net1->getName()
+                    << " through the alias " << name1 << ".";
             message << "\n          (no tie low, connexion has been LEFT OPEN)";
+          }
         }
 
         if (not message.str().empty()) cerr << Warning( message.str() ) << endl;
@@ -776,6 +778,7 @@ namespace {
         // }
 
         if (plugNet->isSupply() and not plug->getMasterNet()->isSupply()) {
+          bool         leftOpen = false;
           ostringstream message;
           message << "In " << instance << "\n          "
                   << "Terminal " << plug->getMasterNet()->getName()
@@ -785,15 +788,19 @@ namespace {
 
           if (_masterNetOne) {
             if (plugNet->isPower()) plug->setNet( newOne() );
-          } else
+          } else {
+            leftOpen = true;
             message << "\n          (no tie high, connexion has been LEFT OPEN)";
+          }
 
           if (_masterNetZero) {             
             if (plugNet->isGround()) plug->setNet( newZero() );
-          } else
+          } else {
+            leftOpen = true;
             message << "\n          (no tie low, connexion has been LEFT OPEN)";
+          }
 
-          if (not message.str().empty()) cerr << Warning( message.str() ) << endl;
+          if (leftOpen) cerr << Warning( message.str() ) << endl;
         }
       }
 
