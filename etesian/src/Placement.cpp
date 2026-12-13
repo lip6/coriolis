@@ -417,6 +417,133 @@ namespace Etesian {
   }
 
   
+  bool  Slice::_isFreeFeed ( const Tile& tile ) const
+  {
+    if (not getEtesian()->getFeedCells().isFeed(tile.getInstance())) return false;
+    Instance* blockInst = getEtesian()->getBlockInstance();
+    if (blockInst and (tile.getOccurrence().getPath().getHeadInstance() != blockInst)) {
+      cdebug_log(147,0) << "> Reject, not in block instance" << endl;
+      return false;
+    }
+    return true;
+  }
+
+
+  // When spanFeeds is set, a run of abutted feeds starting at a tile may be
+  // used if no single feed is wide enough (see _replaceFeed()).
+  bool  Slice::_findFeedNear ( DbU::Unit                  width
+                             , const Box&                 area
+                             , DbU::Unit                  xHint
+                             , std::list<Tile>::iterator& iCandidate
+                             , bool                       spanFeeds )
+  {
+    bool      foundCandidate = false;
+    DbU::Unit dCandidate     = 0;
+    for ( auto iTile=_tiles.begin() ; iTile != _tiles.end() ; ++iTile ) {
+      if ((*iTile).getXMax()  <= area.getXMin()) continue;
+      if ((*iTile).getXMin()  <  area.getXMin()) continue;
+      if ((*iTile).getXMin()  >= area.getXMax()) break;
+      if (not spanFeeds and ((*iTile).getWidth() < width)) continue;
+      cdebug_log(147,0) << "| " << (*iTile) << endl;
+      if (not _isFreeFeed(*iTile)) continue;
+      if (spanFeeds) {
+        DbU::Unit runWidth = (*iTile).getWidth();
+        auto      iRun     = iTile;
+        while (runWidth < width) {
+          DbU::Unit xMax = (*iRun).getXMax();
+          if (++iRun == _tiles.end()) break;
+          if ((*iRun).getXMin() != xMax) break;
+          if (not _isFreeFeed(*iRun)) break;
+          runWidth += (*iRun).getWidth();
+        }
+        if (runWidth < width) continue;
+      }
+      DbU::Unit distance = std::abs( (*iTile).getXMin() - xHint );
+      if (not foundCandidate or (distance < dCandidate)) {
+        cdebug_log(147,0) << "> candidate" << endl;
+        foundCandidate = true;
+        iCandidate     = iTile;
+        dCandidate     = distance;
+      }
+    }
+    return foundCandidate;
+  }
+
+
+  void  Slice::_insertTie ( std::list<Tile>::iterator before, Cell* tie, DbU::Unit x, size_t yspin )
+  {
+    Point     blockPoint = getEtesian()->toBlock( Point(x,_ybottom) );
+    Instance* instance   = Instance::create
+      ( getEtesian()->getBlockCell()
+      , getEtesian()->getFeedCells().getUniqueInstanceName().c_str()
+      , tie
+      , getTransformation( tie->getAbutmentBox()
+                         , blockPoint.getX()
+                         , blockPoint.getY()
+                         , (yspin) ? Transformation::Orientation::MY
+                                   : Transformation::Orientation::ID )
+      , Instance::PlacementStatus::PLACED );
+    _tiles.insert( before, Tile( x, tie->getAbutmentBox().getWidth()
+                               , getEtesian()->toCell( Occurrence(instance) )));
+    cdebug_log(147,0) << "  Tie " << instance << " @" << instance->getTransformation() << endl;
+  }
+
+
+  // If sideTie is given, the cell is put between two ties, so it never
+  // lengthens the run of cells of its neighbors (latch-up distance).
+  Instance* Slice::_replaceFeed ( std::list<Tile>::iterator iCandidate
+                                , Cell*                     masterCell
+                                , Cell*                     ownerCell
+                                , const Path&               instancePath
+                                , const std::string&        name
+                                , size_t                    yspin
+                                , Cell*                     sideTie )
+  {
+    DbU::Unit  masterWidth = masterCell->getAbutmentBox().getWidth();
+    DbU::Unit  tieWidth    = (sideTie) ? sideTie->getAbutmentBox().getWidth() : 0;
+    DbU::Unit  needed      = masterWidth + 2*tieWidth;
+    DbU::Unit  xmin        = (*iCandidate).getXMin();
+    DbU::Unit  width       = 0;
+    Instance*  instance    = (*iCandidate).getInstance();
+    Transformation refTransf = instance->getTransformation();
+    // Consume as many abutted feeds as needed (only one if it is wide enough).
+    auto before = iCandidate;
+    while (width < needed) {
+      instance = (*before).getInstance();
+      width   += (*before).getWidth();
+      before   = _tiles.erase( before );
+      instance->destroy();
+    }
+    DbU::Unit  fillerWidth = width - needed;
+
+    if (sideTie) _insertTie( before, sideTie, xmin, yspin );
+    Transformation  transf = Transformation( refTransf.getTx() + tieWidth
+                                           , refTransf.getTy()
+                                           , refTransf.getOrientation() );
+    if (instancePath.isEmpty())
+      transf = getEtesian()->toCell( transf );
+    // transf = getEtesian()->toBlock( transf );
+    // if (instancePath.isEmpty() and blockInst) {
+    //   Transformation blockTransf = blockInst->getTransformation();
+    //   blockTransf.applyOn( transf );
+    // }
+    instance = Instance::create( ownerCell
+                               , name
+                               , masterCell
+                               , transf
+                               , Instance::PlacementStatus::FIXED );
+    _tiles.insert( before, Tile(xmin+tieWidth,masterWidth,Occurrence(instance,instancePath)) );
+    cdebug_log(147,0) << "  " << instance << " @" << transf << endl;
+    if (sideTie) _insertTie( before, sideTie, xmin+tieWidth+masterWidth, yspin );
+
+    cdebug_log(147,0) << "fillerWidth=" << DbU::getValueString(fillerWidth) << endl;
+    if (fillerWidth > 0)
+      fillHole( before, xmin+needed, xmin+width, _ybottom, yspin );
+
+    return instance;
+  }
+
+
   Instance* Slice::createDiodeUnder ( RoutingPad* rp, const Box& diodeArea, DbU::Unit xHint, size_t yspin )
   {
     Cell* diode = getEtesian()->getDiodeCell();
@@ -444,75 +571,68 @@ namespace Etesian {
     cdebug_log(147,0) << "rp=" << rp << endl;
     cdebug_log(147,0) << "diodeArea=" << diodeArea << endl;
 
-    Instance* blockInst      = getEtesian()->getBlockInstance();
-    Instance* diodeInst      = NULL;
-    bool      foundCandidate = false;
-    auto      iCandidate     = _tiles.begin();
-    DbU::Unit dCandidate     = 0;
-    for ( auto iTile=_tiles.begin() ; iTile != _tiles.end() ; ++iTile ) {
-      if ((*iTile).getXMax()  <= diodeArea.getXMin()) continue;
-      if ((*iTile).getXMin()  <  diodeArea.getXMin()) continue;
-      if ((*iTile).getXMin()  >= diodeArea.getXMax()) break;
-      if ((*iTile).getWidth() <  diodeWidth) continue;
-      cdebug_log(147,0) << "| " << (*iTile) << endl;
-      if (not getEtesian()->getFeedCells().isFeed((*iTile).getInstance())) continue;
-      if (blockInst) {
-        if ((*iTile).getOccurrence().getPath().getHeadInstance() != blockInst) {
-          cdebug_log(147,0) << "> Reject, not in block instance" << endl;
-          continue;
-        }
-      }
-      DbU::Unit distance = std::abs( (*iTile).getXMin() - xHint );
-      if (not foundCandidate or (distance < dCandidate)) {
-        cdebug_log(147,0) << "> candidate" << endl;
-        foundCandidate = true;
-        iCandidate     = iTile;
-        dCandidate     = distance;
-      }
-    }
-    
-    if (not foundCandidate) {
+    auto iCandidate = _tiles.begin();
+    if (not _findFeedNear(diodeWidth,diodeArea,xHint,iCandidate)) {
       cdebug_log(147,0) << "No candidate found" << endl;
       cdebug_tabw(147,-1);
       return NULL;
     }
 
-    auto before = iCandidate;
-    before++;
-
-    DbU::Unit  xmin        = (*iCandidate).getXMin(); 
-    DbU::Unit  width       = (*iCandidate).getWidth(); 
-    DbU::Unit  fillerWidth = width - diodeWidth;
-    diodeInst = (*iCandidate).getInstance();
-    Transformation refTransf = diodeInst->getTransformation();
-    _tiles.erase( iCandidate );
-    diodeInst->destroy();
-
-    Occurrence      rpOccurrence = rp->getPlugOccurrence();
-    Path            instancePath = rpOccurrence.getPath();
-    Transformation  transf       = refTransf;
-    if (instancePath.isEmpty())
-      transf = getEtesian()->toCell( transf );
-    // transf = getEtesian()->toBlock( transf );
-    // if (instancePath.isEmpty() and blockInst) {
-    //   Transformation blockTransf = blockInst->getTransformation();
-    //   blockTransf.applyOn( transf );
-    // }
-    Plug* plug = static_cast<Plug*>( rpOccurrence.getEntity() );
-    diodeInst = Instance::create( plug->getCell()
-                                , getEtesian()->getUniqueDiodeName()
-                                , diode
-                                , transf
-                                , Instance::PlacementStatus::FIXED );
-    _tiles.insert( before, Tile(xmin,width,Occurrence(diodeInst,instancePath)) );
-    cdebug_log(147,0) << "  " << diodeInst << " @" << transf << endl;
-
-    cdebug_log(147,0) << "fillerWidth=" << DbU::getValueString(fillerWidth) << endl;
-    if (fillerWidth > 0)
-      fillHole( before, xmin+diodeWidth, xmin+width, _ybottom, yspin );
-
+    Occurrence rpOccurrence = rp->getPlugOccurrence();
+    Plug*      plug         = static_cast<Plug*>( rpOccurrence.getEntity() );
+    Instance*  diodeInst    = _replaceFeed( iCandidate
+                                          , diode
+                                          , plug->getCell()
+                                          , rpOccurrence.getPath()
+                                          , getEtesian()->getUniqueDiodeName()
+                                          , yspin );
     cdebug_tabw(147,-1);
     return diodeInst;
+  }
+
+
+  Instance* Slice::insertCellNear ( Cell*              masterCell
+                                  , Cell*              ownerCell
+                                  , const Path&        instancePath
+                                  , const std::string& name
+                                  , const Box&         area
+                                  , DbU::Unit          xHint
+                                  , size_t             yspin )
+  {
+    if (not getEtesian()->getFeedCells().getBiggestFeed()) {
+      cerr << Error("Slice::insertCellNear(): No feed has been registered, ignoring.") << endl;
+      return nullptr;
+    }
+
+    cdebug_log(147,1) << "Slice::insertCellNear(): " << masterCell
+                      << " xHint=" << DbU::getValueString(xHint) << endl;
+    cdebug_log(147,0) << "area=" << area << endl;
+
+    // With a tie cell, the inserted cell is put between two ties (latch-up).
+    Cell*     tie        = getEtesian()->getFeedCells().getTie();
+    DbU::Unit width      = masterCell->getAbutmentBox().getWidth();
+    DbU::Unit tieWidth   = (tie) ? tie->getAbutmentBox().getWidth() : 0;
+    DbU::Unit latchUpMax = getEtesian()->getLatchUpMax();
+    if (tie and latchUpMax and (width > latchUpMax)) {
+      cerr << Error( "Slice::insertCellNear(): %s is wider than the latch-up distance (%s > %s)."
+                   , getString(masterCell->getName()).c_str()
+                   , DbU::getValueString(width).c_str()
+                   , DbU::getValueString(latchUpMax).c_str()
+                   ) << endl;
+      cdebug_tabw(147,-1);
+      return nullptr;
+    }
+
+    auto iCandidate = _tiles.begin();
+    if (not _findFeedNear(width+2*tieWidth,area,xHint-tieWidth,iCandidate,true)) {
+      cdebug_log(147,0) << "No candidate found" << endl;
+      cdebug_tabw(147,-1);
+      return nullptr;
+    }
+
+    Instance* instance = _replaceFeed( iCandidate, masterCell, ownerCell, instancePath, name, yspin, tie );
+    cdebug_tabw(147,-1);
+    return instance;
   }
 
 
@@ -1049,6 +1169,23 @@ namespace Etesian {
   }
 
 
+  Instance* Area::insertCellNear ( Cell*              masterCell
+                                 , Cell*              ownerCell
+                                 , const Path&        instancePath
+                                 , const std::string& name
+                                 , const Box&         area
+                                 , DbU::Unit          xHint )
+  {
+    DbU::Unit y = area.getYCenter();
+
+    if ((y < _placeArea.getYMin()) or  (y >= _placeArea.getYMax())) return nullptr;
+    if (not area.intersect(_placeArea)) return nullptr;
+
+    size_t islice = (y - _placeArea.getYMin()) / _sliceHeight;
+    return _slices[islice]->insertCellNear( masterCell, ownerCell, instancePath, name, area, xHint, islice%2 );
+  }
+
+
 // -------------------------------------------------------------------
 // Class  :  "::EtesianEngine".
 
@@ -1156,6 +1293,36 @@ namespace Etesian {
     }
 
     Breakpoint::stop( 101, "EtesianEngine::toHurricane() finished." );
+  }
+
+
+  Instance* EtesianEngine::insertCellNear ( Cell*              masterCell
+                                          , const std::string& name
+                                          , const Box&         area
+                                          , DbU::Unit          xHint )
+  {
+    if (not _area) {
+      cerr << Error( "EtesianEngine::insertCellNear(): No placement structure, toHurricane() must be called first." ) << endl;
+      return nullptr;
+    }
+    if (not masterCell) {
+      cerr << Error( "EtesianEngine::insertCellNear(): NULL master cell." ) << endl;
+      return nullptr;
+    }
+
+    Cell* ownerCell = getBlockCell();
+    if (ownerCell->getInstance( name )) {
+      cerr << Error( "EtesianEngine::insertCellNear(): An instance named \"%s\" already exists in %s."
+                   , name.c_str()
+                   , getString(ownerCell).c_str()
+                   ) << endl;
+      return nullptr;
+    }
+
+    Path instancePath;
+    if (getBlockInstance()) instancePath = Path( getBlockInstance() );
+
+    return _area->insertCellNear( masterCell, ownerCell, instancePath, name, area, xHint );
   }
 
 
