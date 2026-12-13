@@ -591,8 +591,8 @@ class Block ( object ):
         """
         if not self.conf.ctsNets: return
         if self.conf.isCoreBlock:
-            raise ErrorMessage( 1, 'Block.excludeCtsNets(): Post-placement clock trees are not supported '
-                                   'on core blocks yet.' )
+            raise ErrorMessage( 1, 'Block.excludeCtsNets(): Post-placement clock trees (usePostPlacementCts(), '
+                                   'useHTree(cts=True) or cts.replaceHTrees) are not supported on core blocks yet.' )
         for netName in self.conf.ctsNets:
             self.etesian.exclude( netName )
 
@@ -645,6 +645,9 @@ class Block ( object ):
             dots( 82
                 , '     - "{}", {} sinks'.format( netName, sinksCount )
                 , ' {} buffers, {} levels'.format( sum( len(level) for level in levels ), len(levels) ))
+            if options.get('replacesHTree', False):
+                # Same output names as the H-Tree it replaces (see BlockConf.save()).
+                self.conf.addClonedCell( net.getCell() )
 
     def splitHTrees ( self ):
         """
@@ -859,7 +862,8 @@ class Block ( object ):
         if any( options['beforeLegalization'] for options in self.conf.ctsOptions.values() ):
             if not self.etesian.placeGlobal():
                 raise ErrorMessage( 1, [ 'Block.place(): The global placement placed nothing (cell already placed?),'
-                                       , 'so the clock trees before legalization (usePostPlacementCts()) cannot be built.' ] )
+                                       , 'so the post-placement clock trees (usePostPlacementCts(), useHTree(cts=True)'
+                                       , 'or cts.replaceHTrees) cannot be built before the legalization.' ] )
             self.addCtsTrees( beforeLegalization=True )
             if not self.etesian.placeLegalize():
                 raise ErrorMessage( 1, 'Block.place(): The legalization after the clock trees placed nothing.' )
@@ -1951,8 +1955,8 @@ class Block ( object ):
         if self.conf.ctsNets:
             # The scan stitching changes the flip-flops after the placement, the
             # post-placement clock trees have not been made to cope with it.
-            raise ErrorMessage( 1, 'Block.doPnRDFT(): Post-placement clock trees (usePostPlacementCts()) '
-                                   'are not supported in the DFT flow yet.' )
+            raise ErrorMessage( 1, 'Block.doPnRDFT(): Post-placement clock trees (usePostPlacementCts(), '
+                                   'useHTree(cts=True) or cts.replaceHTrees) are not supported in the DFT flow yet.' )
 
         # PRE-PLACEMENT DFT
         af = CRL.AllianceFramework.get()
