@@ -1621,6 +1621,8 @@ class BlockConf ( GaugeConf ):
         self.deltaAb       = [ 0, 0, 0, 0 ]
         self.useClockTree  = False
         self.hTreeDatas    = [ ]
+        self.ctsNets       = [ ]
+        self.ctsOptions    = { }
         self.useHFNS       = False
         self.useSpares     = True
         self.trackAvoids   = []
@@ -1783,11 +1785,47 @@ class BlockConf ( GaugeConf ):
                 print( WarningMessage( 'block.configuration.useHTree(): Redefinition of "{}" H-Tree ignored.' \
                                        .format(netName)) )
                 return
+        if netName in self.ctsNets:
+            raise ErrorMessage( 1, 'block.configuration.useHTree(): "{}" already has a post-placement clock tree.' \
+                                   .format(netName) )
         self.hTreeDatas.append( [ netName, flags ] );
         net = self.cell.getNet( netName )
         trace( 550,'\tBlockConf.useHTree() on "{}" -> {}\n'.format( netName, net ))
         if net and net.isClock():
             self.useClockTree = True
+
+    def usePostPlacementCts ( self, netName, buffers=None, maxSinks=None, beforeLegalization=False
+                            , rootBuffer=False ):
+        """
+        Request a clock tree on ``netName`` built *after* the placement (see
+        plugins.block.cts.buildClockTree()), instead of an H-Tree built before
+        it. With ``beforeLegalization``, the tree is built after the global
+        placement only, its buffers are put where they are wanted and the
+        legalization makes room for them.
+
+        ``buffers`` is the name of the buffer cell, or a list of names, one per
+        level starting from the sinks, the last one being used for the upper
+        levels, or a plugins.block.cts.BufferSizer to choose them from the
+        Liberty data. ``maxSinks`` is the maximum number of sinks of each net
+        of the tree, as a single value or a list, in the same way. They
+        default to the H-Tree ones (``spares.buffer`` and ``spares.maxSinks``).
+        With ``rootBuffer``, the clock pin drives a single buffer of the tree
+        (see plugins.block.cts.buildClockTree()), recommended on large blocks.
+        """
+        for item in self.hTreeDatas:
+            if item[0] == netName:
+                raise ErrorMessage( 1, 'block.configuration.usePostPlacementCts(): "{}" already has an H-Tree.' \
+                                       .format(netName) )
+        if netName in self.ctsNets:
+            print( WarningMessage( 'block.configuration.usePostPlacementCts(): Redefinition of "{}" ignored.' \
+                                   .format(netName)) )
+            return
+        self.ctsNets.append( netName )
+        self.ctsOptions[ netName ] = { 'buffers'           : buffers
+                                     , 'maxSinks'          : maxSinks
+                                     , 'beforeLegalization': bool(beforeLegalization)
+                                     , 'rootBuffer'        : bool(rootBuffer) }
+        trace( 550,'\tBlockConf.usePostPlacementCts() on "{}"\n'.format( netName ))
 
     def addTrackAvoid ( self, trackAvoid ):
         if self.cfg.anabatic.netBuilderStyle == 'VH,2RL':
