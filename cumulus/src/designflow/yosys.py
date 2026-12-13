@@ -37,6 +37,11 @@ class Yosys ( FlowTask ):
         Yosys._liberty = liberty
 
     @staticmethod
+    def getLiberty ():
+        """Return the Liberty file set by setLiberty(), or None."""
+        return Yosys._liberty
+
+    @staticmethod
     def mkRule ( rule
                , depends
                , top       =None
