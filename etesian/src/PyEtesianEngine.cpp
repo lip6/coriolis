@@ -55,6 +55,7 @@ namespace  Etesian {
   using Isobar::PyTypeBox;
   using Isobar::PyCell;
   using Isobar::PyCell_Link;
+  using Isobar::PyTypeCell;
   using Isobar::PyInstance;
   using Isobar::PyInstance_Link;
   using Isobar::PyTypeInstance;
@@ -225,6 +226,46 @@ extern "C" {
   }
 
 
+  static PyObject* PyEtesianEngine_placeGlobal ( PyEtesianEngine* self )
+  {
+    cdebug_log(34,0) << "PyEtesianEngine_placeGlobal()" << endl;
+    bool done = false;
+    HTRY
+    METHOD_HEAD("EtesianEngine.placeGlobal()")
+    if (etesian->getViewer()) {
+      if (ExceptionWidget::catchAllWrapper( [&]() { done = etesian->placeGlobal(); } )) {
+        PyErr_SetString( HurricaneError, "EtesianEngine::placeGlobal() has thrown an exception (C++)." );
+        return NULL;
+      }
+    } else {
+      done = etesian->placeGlobal();
+    }
+    HCATCH
+    if (done) Py_RETURN_TRUE;
+    Py_RETURN_FALSE;
+  }
+
+
+  static PyObject* PyEtesianEngine_placeLegalize ( PyEtesianEngine* self )
+  {
+    cdebug_log(34,0) << "PyEtesianEngine_placeLegalize()" << endl;
+    bool done = false;
+    HTRY
+    METHOD_HEAD("EtesianEngine.placeLegalize()")
+    if (etesian->getViewer()) {
+      if (ExceptionWidget::catchAllWrapper( [&]() { done = etesian->placeLegalize(); } )) {
+        PyErr_SetString( HurricaneError, "EtesianEngine::placeLegalize() has thrown an exception (C++)." );
+        return NULL;
+      }
+    } else {
+      done = etesian->placeLegalize();
+    }
+    HCATCH
+    if (done) Py_RETURN_TRUE;
+    Py_RETURN_FALSE;
+  }
+
+
   static PyObject* PyEtesianEngine_addTrackAvoid ( PyEtesianEngine *self, PyObject* args )
   {
     cdebug_log(34,0) << "EtesianEngine.addTrackAvoid()" << endl;
@@ -238,6 +279,27 @@ extern "C" {
       etesian->addTrackAvoid( *PYBOX_O(pyBox) );
     HCATCH
     Py_RETURN_NONE;
+  }
+
+  static PyObject* PyEtesianEngine_insertCellNear ( PyEtesianEngine *self, PyObject* args )
+  {
+    cdebug_log(34,0) << "EtesianEngine.insertCellNear()" << endl;
+    Instance* instance = NULL;
+    HTRY
+      METHOD_HEAD ( "EtesianEngine.insertCellNear()" )
+      PyCell*   pyCell = NULL;
+      char*     name   = NULL;
+      PyBox*    pyBox  = NULL;
+      long long xHint  = 0;
+      if (not PyArg_ParseTuple( args, "O!sO!L:EtesianEngine.insertCellNear"
+                              , &PyTypeCell, &pyCell, &name, &PyTypeBox, &pyBox, &xHint )) {
+        PyErr_SetString( ConstructorError, "EtesianEngine.insertCellNear(): Parameters must be (Cell, str, Box, int)." );
+        return NULL;
+      }
+      instance = etesian->insertCellNear( PYCELL_O(pyCell), name, *PYBOX_O(pyBox), (DbU::Unit)xHint );
+    HCATCH
+    if (not instance) Py_RETURN_NONE;
+    return PyInstance_Link( instance );
   }
 
   // Standart Accessors (Attributes).
@@ -465,6 +527,10 @@ extern "C" {
                             , "De-allocate the Coloquinte related data structures." }
     , { "place"             , (PyCFunction)PyEtesianEngine_place             , METH_NOARGS
                             , "Run the placer (Etesian)." }
+    , { "placeGlobal"       , (PyCFunction)PyEtesianEngine_placeGlobal       , METH_NOARGS
+                            , "Run the global placement only (first half of place()), return False if nothing was placed." }
+    , { "placeLegalize"     , (PyCFunction)PyEtesianEngine_placeLegalize     , METH_NOARGS
+                            , "Legalize and detail place, after placeGlobal() (second half of place()), return False if nothing was placed." }
     , { "flattenPower"      , (PyCFunction)PyEtesianEngine_flattenPower      , METH_NOARGS
                             , "Build abstract interface in top cell for supply & blockages." }
     , { "doHFNS"            , (PyCFunction)PyEtesianEngine_doHFNS            , METH_NOARGS
@@ -473,6 +539,8 @@ extern "C" {
                             , "Mark a vertical track under which no terminal should be present." }
     , { "toHurricane"       , (PyCFunction)PyEtesianEngine_toHurricane       , METH_NOARGS
                             , "Build the Hurricane post-placement manipulation structure." }
+    , { "insertCellNear"    , (PyCFunction)PyEtesianEngine_insertCellNear    , METH_VARARGS
+                            , "Insert a cell in a feed close to xHint, inside area (after toHurricane())." }
     , { "destroy"           , (PyCFunction)PyEtesianEngine_destroy           , METH_NOARGS
                             , "Destroy the associated hurricane object. The python object remains." }
     , { "orderScanChain"   , (PyCFunction)PyEtesianEngine_orderScanChain   , METH_VARARGS

@@ -137,16 +137,20 @@ namespace Etesian {
       inline  Point                   toBlock                   ( const Point& ) const;
       inline  Transformation          toBlock                   ( const Transformation& ) const;
               void                    setPlaceArea              ( const Box& );
-              size_t                  toColoquinte              ();
+              size_t                  toColoquinte              ( bool rebuild=false );
               void                    globalPlace               ();
               void                    detailedPlace             ();
               void                    place                     ();
+              bool                    placeGlobal               ();
+              bool                    placeLegalize             ();
               uint32_t                doHFNS                    ();
       inline  void                    useFeed                   ( Cell* );
               size_t                  findYSpin                 ();
       inline  void                    exclude                   ( string netName );
               void                    addFeeds                  ();
               void                    toHurricane               ();
+              Instance*               insertCellNear            ( Cell* masterCell, const std::string& name
+                                                                  , const Box& area, DbU::Unit xHint );
               void                    flattenPower              ();
       inline  void                    selectBloat               ( std::string );
       inline  void                    addTrackAvoid             ( const Box& );
@@ -185,6 +189,7 @@ namespace Etesian {
              uint32_t                             _diodeCount;
              uint32_t                             _bufferCount;
              NetNameSet                           _excludedNets;
+             double                               _globalPlaceTime;  // Of placeGlobal(), added to placeLegalize().
 
     protected:
     // Constructors & Destructors.
@@ -204,6 +209,8 @@ namespace Etesian {
       inline  uint32_t       _getNewDiodeId   ();
               Instance*      _createDiode     ( Cell* );
               void           _updatePlacement ( const coloquinte::PlacementSolution*, uint32_t flags );
+             bool           _placeBegin      ();
+             void           _placeEnd        ();
               void           _checkNotAFeed   ( Occurrence occurrence ) const;
   };
 

@@ -1621,6 +1621,9 @@ class BlockConf ( GaugeConf ):
         self.deltaAb       = [ 0, 0, 0, 0 ]
         self.useClockTree  = False
         self.hTreeDatas    = [ ]
+        self.hTreeCts      = { }
+        self.ctsNets       = [ ]
+        self.ctsOptions    = { }
         self.useHFNS       = False
         self.useSpares     = True
         self.trackAvoids   = []
@@ -1644,6 +1647,17 @@ class BlockConf ( GaugeConf ):
         self.cfg.spares.useFeedTrackAvoid = CfgDefault(False)
         self.cfg.spares.htreeRootOffset   = CfgDefault(3)
         self.cfg.spares.htreeOffset       = CfgDefault(5)
+        # Post-placement clock trees in place of the H-Trees (see useHTree()
+        # and _useCtsForHTrees()).
+        self.cfg.cts.replaceHTrees        = CfgDefault(False)
+        self.cfg.cts.buffers              = CfgDefault('')
+        self.cfg.cts.maxSinks             = CfgDefault('16,4')
+        self.cfg.cts.maxSlew              = CfgDefault(0.0)
+        self.cfg.cts.wireCapacitance      = CfgDefault(0.0)
+        self.cfg.cts.beforeLegalization   = CfgDefault(True)
+        self.cfg.cts.rootBuffer           = CfgDefault(False)
+        self.cfg.cts.matchLatencies       = CfgDefault(True)
+        self.cfg.cts.balanceLoads         = CfgDefault(False)
         self.chipConf   = ChipConf( self )
         self.etesian    = None
         self.katana     = None
@@ -1657,6 +1671,7 @@ class BlockConf ( GaugeConf ):
     def _postInit ( self ):
         trace( 550, ',+', '\tblock.configuration._postInit()\n' )
         self.cfg.apply()
+        self._useCtsForHTrees()
         self.bufferConf    = BufferConf( self.framework )
         self.constantsConf = ConstantsConf( self.framework, self.cfg )
         self.feedsConf     = FeedsConf( self.framework, self.cfg )
@@ -1777,17 +1792,161 @@ class BlockConf ( GaugeConf ):
             self.cloneds.append( masterCell )
         return
 
-    def useHTree ( self, netName, flags=0 ):
+    def useHTree ( self, netName, flags=0, cts=None ):
+        """
+        Request an H-Tree on ``netName``, built before the placement with the
+        buffers of the spare pools. With ``cts``, a post-placement clock tree is
+        built instead (see _useCtsForHTrees()):
+
+        * a list of buffer cell names: the candidate buffers of the tree;
+        * True: the candidate buffers of the ``cts.buffers`` setting;
+        * None (the default): an H-Tree, unless the ``cts.replaceHTrees``
+          setting is on (it is off by default), then as True;
+        * False: an H-Tree, whatever the setting.
+        """
         for item in self.hTreeDatas:
             if item[0] == netName:
                 print( WarningMessage( 'block.configuration.useHTree(): Redefinition of "{}" H-Tree ignored.' \
                                        .format(netName)) )
                 return
+        if netName in self.ctsNets:
+            raise ErrorMessage( 1, 'block.configuration.useHTree(): "{}" already has a post-placement clock tree.' \
+                                   .format(netName) )
+        if not (cts is None or isinstance(cts, (bool, str, list, tuple))):
+            raise ErrorMessage( 1, 'block.configuration.useHTree(): "cts" of "{}" must be a list of buffer names, ' \
+                                   'True, False or None (got {}).'.format( netName, cts ))
         self.hTreeDatas.append( [ netName, flags ] );
+        self.hTreeCts[ netName ] = cts
         net = self.cell.getNet( netName )
         trace( 550,'\tBlockConf.useHTree() on "{}" -> {}\n'.format( netName, net ))
         if net and net.isClock():
             self.useClockTree = True
+
+    def _useCtsForHTrees ( self ):
+        """
+        Give a post-placement clock tree (see usePostPlacementCts()) instead
+        of an H-Tree to the nets of useHTree() called with ``cts`` (or left to
+        None while the ``cts.replaceHTrees`` setting is on, which is off by
+        default). Called when the Block is created, after the useHTree()
+        calls.
+
+        The candidate buffers are the ones given to useHTree(), or else the
+        ones of the ``cts.buffers`` setting (a comma separated list), which is
+        meant to be set by each technology, like ``spares.buffer``. With a
+        single buffer, it is used everywhere; with none, the H-Tree buffer
+        (``spares.buffer``) is. With several, a plugins.block.cts.BufferSizer
+        chooses them from the Liberty file (see
+        designflow.yosys.Yosys.setLiberty()), which needs two values of the
+        technology, with no default: ``cts.maxSlew`` (ns) and
+        ``cts.wireCapacitance`` (pF per micron of wire). It also uses
+        ``cts.matchLatencies`` (on by default) and ``cts.balanceLoads`` (off
+        by default, for large blocks, see BufferSizer).
+
+        The other settings, for all the trees: ``cts.maxSinks``, the maximum
+        number of sinks of the nets of the tree, a comma separated list, one
+        value per level starting from the sinks, the last one being used for
+        all the upper levels; ``cts.beforeLegalization`` (on by default) and
+        ``cts.rootBuffer`` (off by default, for large blocks), see
+        usePostPlacementCts(). On small blocks, the extra level of these two
+        large block options may make the routing harder.
+
+        The flags of useHTree() are not used. As with the H-Trees, the block
+        is saved with the ``_cts`` suffix. The spare pools only feed the
+        H-Trees: when none is left, they are not built.
+        """
+        def toNames ( value ):
+            if isinstance(value, str):
+                return [ name for name in re.split( r'[\s,]+', value ) if name ]
+            return [ str(name) for name in value ]
+
+        pools = {}
+        for netName, flags in self.hTreeDatas:
+            cts = self.hTreeCts.get( netName, None )
+            if cts is None:
+                cts = bool( self.cfg.cts.replaceHTrees )
+            if isinstance(cts, bool):
+                if not cts: continue
+                pools[ netName ] = toNames( str(self.cfg.cts.buffers) )
+            else:
+                pools[ netName ] = toNames( cts )
+        if not pools: return
+        maxSinks = [ int(value) for value in re.split( r'[\s,]+', str(self.cfg.cts.maxSinks) ) if value ]
+        if not maxSinks:
+            raise ErrorMessage( 1, 'BlockConf._useCtsForHTrees(): The "cts.maxSinks" setting is empty.' )
+        sizers = {}
+        for netName, names in pools.items():
+            if len(names) < 2 or tuple(names) in sizers: continue
+            maxSlew         = float( self.cfg.cts.maxSlew )
+            wireCapacitance = float( self.cfg.cts.wireCapacitance )
+            if maxSlew <= 0.0 or wireCapacitance <= 0.0:
+                raise ErrorMessage( 1, [ 'BlockConf._useCtsForHTrees(): Choosing the buffers of the clock tree of "{}"' \
+                                         .format( netName )
+                                       , 'among several needs the "cts.maxSlew" (ns) and "cts.wireCapacitance"'
+                                       , '(pF per micron) settings of the technology (now {} and {}).' \
+                                         .format( maxSlew, wireCapacitance ) ] )
+            from .cts import BufferSizer
+            sizers[ tuple(names) ] = BufferSizer( names
+                                                , maxSlew        =maxSlew
+                                                , wireCapacitance=wireCapacitance
+                                                , matchLatencies =bool(self.cfg.cts.matchLatencies)
+                                                , balanceLoads   =bool(self.cfg.cts.balanceLoads) )
+        self.hTreeDatas   = [ item for item in self.hTreeDatas if item[0] not in pools ]
+        self.useClockTree = False
+        for netName, flags in self.hTreeDatas:
+            net = self.cell.getNet( netName )
+            if net and net.isClock():
+                self.useClockTree = True
+        for netName, names in pools.items():
+            if   len(names) > 1:  buffers = sizers[ tuple(names) ]
+            elif len(names) == 1: buffers = names[0]
+            else:                 buffers = None
+            print( '  o  Post-placement clock tree on "{}" instead of an H-Tree.'.format( netName ))
+            self.usePostPlacementCts( netName
+                                    , buffers           =buffers
+                                    , maxSinks          =maxSinks
+                                    , beforeLegalization=bool(self.cfg.cts.beforeLegalization)
+                                    , rootBuffer        =bool(self.cfg.cts.rootBuffer) )
+            # Saved under the same names as with the H-Tree ("_cts" suffix).
+            self.ctsOptions[ netName ][ 'replacesHTree' ] = True
+        if not self.hTreeDatas and self.useSpares:
+            print( '  o  No H-Tree left, the spare pools are not built.' )
+            self.useSpares = False
+
+    def usePostPlacementCts ( self, netName, buffers=None, maxSinks=None, beforeLegalization=False
+                            , rootBuffer=False ):
+        """
+        Request a clock tree on ``netName`` built *after* the placement (see
+        plugins.block.cts.buildClockTree()), instead of an H-Tree built before
+        it. With ``beforeLegalization``, the tree is built after the global
+        placement only, its buffers are put where they are wanted and the
+        legalization makes room for them.
+
+        ``buffers`` is the name of the buffer cell, or a list of names, one per
+        level starting from the sinks, the last one being used for the upper
+        levels, or a plugins.block.cts.BufferSizer to choose them from the
+        Liberty data. ``maxSinks`` is the maximum number of sinks of each net
+        of the tree, as a single value or a list, in the same way. They
+        default to the H-Tree ones (``spares.buffer`` and ``spares.maxSinks``).
+        With ``rootBuffer``, the clock pin drives a single buffer of the tree
+        (see plugins.block.cts.buildClockTree()), recommended on large blocks.
+
+        To get these trees on the nets of useHTree() instead, see its ``cts``
+        parameter and the ``cts.replaceHTrees`` setting (_useCtsForHTrees()).
+        """
+        for item in self.hTreeDatas:
+            if item[0] == netName:
+                raise ErrorMessage( 1, 'block.configuration.usePostPlacementCts(): "{}" already has an H-Tree.' \
+                                       .format(netName) )
+        if netName in self.ctsNets:
+            print( WarningMessage( 'block.configuration.usePostPlacementCts(): Redefinition of "{}" ignored.' \
+                                   .format(netName)) )
+            return
+        self.ctsNets.append( netName )
+        self.ctsOptions[ netName ] = { 'buffers'           : buffers
+                                     , 'maxSinks'          : maxSinks
+                                     , 'beforeLegalization': bool(beforeLegalization)
+                                     , 'rootBuffer'        : bool(rootBuffer) }
+        trace( 550,'\tBlockConf.usePostPlacementCts() on "{}"\n'.format( netName ))
 
     def addTrackAvoid ( self, trackAvoid ):
         if self.cfg.anabatic.netBuilderStyle == 'VH,2RL':
