@@ -41,13 +41,6 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Get changed Dockerfile
-        id: changed-files-specific
-        uses: tj-actions/changed-files@de0eba32790fb9bf87471b32855a30fc8f9d5fc6 #v37.4.0
-        with:
-          files: |
-            Dockerfile-manylinux
-
       - name: Log in to the Container registry
         uses: docker/login-action@465a07811f14bebb1938fbed4728c6a1ff8901fc #v2.2.0
         with:
@@ -55,15 +48,28 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Check if custom manylinux image needs rebuild
+        id: check-image
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || ! docker manifest inspect "${{ env.FALLBACK_TAG }}" >/dev/null 2>&1; then
+            echo "needs_build=true" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event_name }}" = "pull_request" ] && ! git diff --quiet "origin/${{ github.base_ref }}...HEAD" -- Dockerfile-manylinux; then
+            echo "needs_build=true" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event_name }}" = "push" ] && [ "${{ github.event.before }}" != "0000000000000000000000000000000000000000" ] && ! git diff --quiet "${{ github.event.before }}...${{ github.sha }}" -- Dockerfile-manylinux; then
+            echo "needs_build=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "needs_build=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Extract metadata (tags, labels) for Docker
-        if: steps.changed-files-specific.outputs.any_changed == 'true'
+        if: steps.check-image.outputs.needs_build == 'true'
         id: meta
         uses: docker/metadata-action@818d4b7b91585d195f67373fd9cb0332e31a7175 #v4.6.0
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
 
       - name: Build and push Docker image
-        if: steps.changed-files-specific.outputs.any_changed == 'true'
+        if: steps.check-image.outputs.needs_build == 'true'
         uses: docker/build-push-action@2eb1c1961a95fc15694676618e422e8ba1d63825 #v4.1.1
         with:
           context: .
@@ -89,7 +95,7 @@ jobs:
           #- [macos-15, macosx_x86_64]
           #- [ubuntu-20.04, musllinux_x86_64]
           #- [windows-2019, win_amd64]
-        python: ["cp38", "cp39", "cp310", "cp311", "cp312"]  # "pp39"
+        python: ["cp39", "cp310", "cp311", "cp312", "cp313", "cp314"]  # "pp39"
         exclude:
           # Don't build PyPy 32-bit windows
           - buildplat: [windows-2019, win32]
@@ -142,9 +148,8 @@ jobs:
 
 
       - name: Build wheels
-        uses: pypa/cibuildwheel@66b46d086804a9e9782354100d96a3a445431bca # v2.14.0
+        uses: pypa/cibuildwheel@c00fd09edf27d24e38c7ca523f71e198115bee93 # v4.4.0
         env:
-          CIBW_PRERELEASE_PYTHONS: True
           CIBW_BUILD: ${{ matrix.python }}-${{ matrix.buildplat[1] }}
           CIBW_CONTAINER_ENGINE: "docker; create_args: '--volume=${{ github.workspace  }}/.ccache:/.ccache'"
           # override before-all in pyproject.toml
@@ -172,7 +177,7 @@ jobs:
           #- [macos-15, macosx_x86_64]
           #- [ubuntu-20.04, musllinux_x86_64]
           #- [windows-2019, win_amd64]
-        python: ["cp38", "cp39", "cp310", "cp311", "cp312"]  # "pp39"
+        python: ["cp39", "cp310", "cp311", "cp312", "cp313", "cp314"]  # "pp39"
         exclude:
           # Don't build PyPy 32-bit windows
           - buildplat: [windows-2019, win32]
@@ -184,12 +189,12 @@ jobs:
     permissions:
       id-token: write
     steps:
-      - uses: actions/download-artifact@v3
+      - uses: actions/download-artifact@v4
         with:
           name: ${{ matrix.python }}-${{ startsWith(matrix.buildplat[1], 'macosx') && 'macosx' || matrix.buildplat[1] }}
           path: dist
 
-      - uses: pypa/gh-action-pypi-publish@f8c70e705ffc13c3b4d1221169b84f12a75d6ca8 #v1.8.8
+      - uses: pypa/gh-action-pypi-publish@release/v1
         with:
           password: ${{ secrets.TEST_PYPI_API_TOKEN }}
           repository_url: https://test.pypi.org/legacy/
@@ -206,7 +211,7 @@ jobs:
           #- [macos-15, macosx_x86_64]
           #- [ubuntu-20.04, musllinux_x86_64]
           #- [windows-2019, win_amd64]
-        python: ["cp38", "cp39", "cp310", "cp311", "cp312"]  # "pp39"
+        python: ["cp39", "cp310", "cp311", "cp312", "cp313", "cp314"]  # "pp39"
         exclude:
           # Don't build PyPy 32-bit windows
           - buildplat: [windows-2019, win32]
@@ -218,7 +223,7 @@ jobs:
     permissions:
       id-token: write
     steps:
-      - uses: actions/download-artifact@v3
+      - uses: actions/download-artifact@v4
         with:
           name: ${{ matrix.python }}-${{ startsWith(matrix.buildplat[1], 'macosx') && 'macosx' || matrix.buildplat[1] }}
           path: dist

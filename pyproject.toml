@@ -41,7 +41,7 @@ include = [
   "unittests",
 ]
 [build-system]
-requires = ["setuptools", "pdm-backend", "ninja", "meson-python == 0.13.2", "cmake", "dunamai"]
+requires = ["setuptools", "pdm-backend", "ninja", "meson-python >= 0.16", "cmake < 4", "dunamai"]
 build-backend = "mesonpy"
 
 [tool.cibuildwheel.linux]
