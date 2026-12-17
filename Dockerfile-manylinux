@@ -1,4 +1,4 @@
-FROM quay.io/pypa/manylinux_2_28
+FROM quay.io/pypa/manylinux_2_28:2026.12.11-1
 
 RUN yum -y install epel-release
 #ADD https://ftp.lip6.fr/lip6/softs/coriolis/etc/epel-7/epel.repo          /etc/yum.repo.d/
