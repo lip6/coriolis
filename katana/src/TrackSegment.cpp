@@ -185,6 +185,7 @@ namespace Katana {
   bool           TrackSegment::isAnalog             () const { return _base->isAnalog(); }
   bool           TrackSegment::isWide               () const { return _base->isWide(); }
   bool           TrackSegment::isShortNet           () const { return _base->isShortNet(); }
+  bool           TrackSegment::isShortTerminal      () const { return _base->isShortTerminal(); }
   bool           TrackSegment::isPriorityLocked     () const { return _flags & PriorityLocked; }
   bool           TrackSegment::isNonPrefOnVSmall    () const { return _base->isNonPrefOnVSmall(); }
 // Predicates.
@@ -948,6 +949,12 @@ namespace Katana {
     TrackElement* perpandicular = nullptr;
     TrackElement* parallel      = nullptr;
     _postDoglegs( perpandicular, parallel );
+    TrackElement* nonPref = Session::lookup( base() );
+#define HIGHLY_RIPPED_LOCAL 0
+#if HIGHLY_RIPPED_LOCAL
+    data = nonPref->getDataNegociate();
+    if (data) data->setRipupCount( 5 );
+#endif
 
     cdebug_tabw(159,-1);
     return perpandicular;

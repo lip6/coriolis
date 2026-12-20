@@ -338,6 +338,11 @@ namespace Anabatic {
     bool     sourceGoStraight  = getAutoSource()->getGCell()->isGoStraight();
     bool     targetGoStraight  = getAutoTarget()->getGCell()->isGoStraight();
 
+    if (isShortTerminal()) {
+      cdebug_tabw(149,-1);
+      return false;
+    }
+
   // Expand by a tiny amount for the "contains" to work for sure.
     sourceConstraints.inflate( 1 );
     targetConstraints.inflate( 1 );

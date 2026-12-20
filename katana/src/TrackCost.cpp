@@ -42,6 +42,8 @@ namespace Katana {
                        )
     : _flags           ((symSegment) ? Symmetric : NoFlags)
     , _span            (refSegment->getTrackSpan())
+    , _overlapCount    (0)
+    , _minRpDistance   (100)
     , _refCandidateAxis(refCandidateAxis)
     , _symCandidateAxis(symCandidateAxis)
     , _tracks          ( _span * ((symSegment) ? 2 : 1)
@@ -266,35 +268,36 @@ namespace Katana {
   {
     string s = "<" + _getTypeName();
 
-    s += " ["   + getString(getTrack(0)->getIndex());
-    s += "] @"  + DbU::getValueString(getRefCandidateAxis());
-    s += " "    + getString(getTrack(0)->getLayer()->getName());
-    s += " "    + getString(_dataState);
-    s += "+"    + getString(_ripupCount);
-    s += ":"    + getString((_dataState<<2)+_ripupCount);
-    s += " "    + string ( (isInfinite()          )?"I":"-" );
-    s +=          string ( (isBlockage()          )?"b":"-" );
-    s +=          string ( (isFixed()             )?"f":"-" );
-    s +=          string ( (isHardOverlap()       )?"h":"-" );
-    s +=          string ( (isOverlap()           )?"o":"-" );
-    s +=          string ( (isOverlapSpanRp     ())?"S":"-" );
-    s +=          string ( (isOverlapGlobal     ())?"g":"-" );
-    s +=          string ( (isGlobalEnclosed    ())?"e":"-" );
-    s +=          string ( (isAtRipupLimit      ())?"R":"-" );
-    s +=          string ( (isAnalog            ())?"a":"-" );
-    s +=          string ( (isShortNet          ())?"N":"-" );
-    s +=          string ( (isForcedAxisChange  ())?"f":"-" );
-    s +=          string ( (prioritizeAxisWeight())?"w":"-" );
-    s +=          string ( (isAtRipupLimit      ())?"R":"-" );
-    s +=          string ( (isBlacklisted       ())?"B":"-" );
-    s += " t:"  + getString(_terminals);
-    s += "/d:"  + DbU::getValueString(_delta);
-    s += "-"    + DbU::getValueString(_deltaShared);
-    s += "/aw:" + DbU::getValueString(_axisWeight);
-    s += "/dp:" + DbU::getValueString(_deltaPerpand);
-    s += "/df:" + DbU::getValueString(_distanceToFixed);
-    s += "/ov:" + DbU::getValueString(_longuestOverlap);
-    s += " "    + getString(_dataState);
+    s += " ["    + getString(getTrack(0)->getIndex());
+    s += "] @"   + DbU::getValueString(getRefCandidateAxis());
+    s += " "     + getString(getTrack(0)->getLayer()->getName());
+    s += " "     + getString(_dataState);
+    s += "+"     + getString(_ripupCount);
+    s += ":"     + getString((_dataState<<2)+_ripupCount);
+    s += " "     + string ( (isInfinite()          )?"I":"-" );
+    s +=           string ( (isBlockage()          )?"b":"-" );
+    s +=           string ( (isFixed()             )?"f":"-" );
+    s +=           string ( (isHardOverlap()       )?"h":"-" );
+    s +=           string ( (isOverlap()           )?"o":"-" );
+    s +=           string ( (isOverlapSpanRp     ())?"S":"-" );
+    s +=           string ( (isOverlapGlobal     ())?"g":"-" );
+    s +=           string ( (isGlobalEnclosed    ())?"e":"-" );
+    s +=           string ( (isAtRipupLimit      ())?"R":"-" );
+    s +=           string ( (isAnalog            ())?"a":"-" );
+    s +=           string ( (isShortNet          ())?"N":"-" );
+    s +=           string ( (isForcedAxisChange  ())?"f":"-" );
+    s +=           string ( (prioritizeAxisWeight())?"w":"-" );
+    s +=           string ( (isAtRipupLimit      ())?"R":"-" );
+    s +=           string ( (isBlacklisted       ())?"B":"-" );
+    s += " t:"   + getString(_terminals);
+    s += "/d:"   + DbU::getValueString(_delta);
+    s += "-"     + DbU::getValueString(_deltaShared);
+    s += "/aw:"  + DbU::getValueString(_axisWeight);
+    s += "/dp:"  + DbU::getValueString(_deltaPerpand);
+    s += "/df:"  + DbU::getValueString(_distanceToFixed);
+    s += "/ov:"  + DbU::getValueString(_longuestOverlap);
+    s += " ov:"  + getString(_overlapCount);
+    s += " rpD:" + getString(_minRpDistance);
     s += ">";
 
     return s;

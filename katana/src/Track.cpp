@@ -398,18 +398,46 @@ namespace Katana {
   TrackElement* Track::getPrevious ( size_t& index, Net* net ) const
   {
     cdebug_log(155,0) << "Track::getPrevious() " << index << " for " << net << endl;
-    if ((index == npos) or (index == 0)) return NULL;
+    if ((index == 0) or (index == npos) or (index > _segments.size())) return nullptr;
+    Net*   clusterNet = nullptr;
+    size_t clusterMax = 0;
     do {
       --index;
       cdebug_log(155,0) << "| " << index << ":" << _segments[index] << endl;
       if (_segments[index]->getNet() != net) {
         if ((Session::getStage() >= Anabatic::StageRepair) and _segments[index]->isFixedSpanRp())
           continue;
+
+        if (not clusterNet) {
+          if (   (index > 0) 
+             and (_segments[index-1]->getNet() == _segments[index]->getNet())) {
+            cdebug_log(155,0) << "> In cluster" << endl;
+            clusterNet = _segments[index]->getNet();
+            clusterMax = index;
+            if (_segments[index-1]->getTargetU() > _segments[index]->getTargetU()) {
+              clusterMax = index-1;
+            }
+            continue;
+          }
+        } else {
+          if (   (index > 0) 
+             and (_segments[index-1]->getNet() == clusterNet)) {
+            if (_segments[index-1]->getTargetU() > _segments[clusterMax]->getTargetU())
+              clusterMax = index-1;
+            continue;
+          }
+        }
+        if (clusterNet) index = clusterMax;
         return _segments[index];
       }
     } while ( index != 0 );
+
+    if (clusterNet) {
+      index = clusterMax;
+      return _segments[index];
+    }
     index = npos;
-    return NULL;
+    return nullptr;
   }
 
 
@@ -520,7 +548,16 @@ namespace Katana {
            and (not forFreeInterval
                or (_segments[i-1]->getNet() == net)
                or (Session::getStage() >= Anabatic::StageRepair))) continue;
-        if (_segments[i-1]->getNet() != _segments[begin]->getNet()) break;
+        if (_segments[i-1]->getNet() != _segments[begin]->getNet()) {
+          cdebug_log(155,0) << "  | Different net reached" << endl;
+          if (   (i > 1) 
+             and (_segments[i-2]->getNet()     == _segments[i-1]->getNet())
+             and (_segments[i-2]->getTargetU() >= _segments[i-1]->getSourceU())) {
+            cdebug_log(155,0) << "  | Agglomerate " << _segments[i-2] << endl;
+            continue;
+          }
+          break;
+        }
         
         Interval current = _segments[i-1]->getCanonicalInterval();
         if (current.intersect(span)) {
@@ -561,38 +598,112 @@ namespace Katana {
   }
   
 
-//! \function  void  Track::getOverlapBounds( Interval interval, size_t& begin, size_t& end, Net* net ) const;
+//! \function  void  Track::getOverlapBounds2( Interval interval, size_t& begin, size_t& end, Net* net ) const;
 //! \param     interval  The intersection span over the track.
 //! \param     begin     Index of the first TrackElement intersecting the `span`
 //! \param     end       Index of the last TrackElement intersecting the `span`
 //! \param     net       The for which we are searching the overlaping segments.
 //!
 //! \brief     Find the index range of TrackElement `[begin,end]` overlapping `interval`.
+//!
+//! New implementation whithout calling any sub-function.
 
   void  Track::getOverlapBounds ( Interval interval, size_t& begin, size_t& end, Net* net ) const
   {
-    cdebug_log(155,1) << "Track::getOverlapBounds(): " << interval << " begin:" << begin << " end:" << end << endl;
+    cdebug_log(155,1) << "Track::getOverlapBounds(): " << interval << endl;
 
-    uint32_t iState = 0;
-
-    if (  _segments.empty()
-       or (interval.getVMax() <= _min)
-       or (interval.getVMin() >= _max)) {
+    if (_segments.empty()) {
       begin = end = npos;
+      cdebug_log(155,0) << "begin:" << begin << " end:" << end << endl;
       cdebug_tabw(155,-1);
       return;
     }
 
-    getBeginIndex      ( interval.getVMin(), begin, iState, net );
-    getOccupiedInterval( begin );
-    if (begin > 0) --begin;
-
-    getBeginIndex( interval.getVMax(), end, iState, net );
-    for ( ; end < _segments.size() ; ++end ) {
-      if (_segments[end]->getSourceU() >= interval.getVMax()) break;
+    if (interval.getVMax() < _min - getLayerGauge()->getPitch()*2) {
+      cerr << Warning( "Interval %s too far outside the lower bound of %s. Returning npos."
+                     , getString(interval).c_str()
+                     , getString(this    ).c_str() ) << endl;
+      begin = end = 0;
+      cdebug_log(155,0) << "begin:" << begin << " end:" << end << endl;
+      cdebug_tabw(155,-1);
+      return;
     }
 
-    cdebug_log(155,0) << "Track::getOverlapBounds(): begin:" << begin << " end:" << end << " AfterLastElement:" << (iState == AfterLastElement) << endl;
+    if (interval.getVMin() > _max + getLayerGauge()->getPitch()*2) {
+      cerr << Warning( "Interval %s is too far outside the upper bound of %s. Returning npos."
+                     , getString(interval).c_str()
+                     , getString(this    ).c_str() ) << endl;
+      begin = end = _segments.size()-1;
+      cdebug_log(155,0) << "begin:" << begin << " end:" << end << endl;
+      cdebug_tabw(155,-1);
+      return;
+    }
+
+    vector<TrackElement*>::const_iterator  lowerBoundIter
+      = lower_bound( _segments.begin(), _segments.end(), interval.getVMin(), SourceCompare() );
+    size_t lowerBound = lowerBoundIter - _segments.begin();
+    cdebug_log(155,0) << "  lowerBound=" << lowerBound << endl;
+
+    if (lowerBound == 0) {
+      if (interval.getVMax() < _segments[0]->getSourceU()) {
+        begin = 0;
+        end   = 0;
+        cdebug_log(155,0) << "Before first -> begin:" << begin << " end:" << end << endl;
+        cdebug_tabw(155,-1);
+        return;
+      }
+    }
+    if (lowerBound == _segments.size()) {
+      Net* endNet = _segments.back()->getNet();
+      for ( size_t i=lowerBound ; i>0 ; --i ) {
+        if (_segments[i-1]->getNet() != endNet) {
+          begin = i-1;
+          end   = _segments.size();
+          cdebug_log(155,0) << "After last -> begin:" << begin << " end:" << end << endl;
+          cdebug_tabw(155,-1);
+          return;
+        }
+      }
+    }
+
+    begin = (lowerBound>0) ? lowerBound - 1 : 0;
+    Net*     currentNet = nullptr;
+    Interval netSpan;
+    for ( size_t i=lowerBound ; i>0 ; --i ) {
+      cdebug_log(155,0) << "  | back [" << (i-1) << "]: " << _segments[i-1] << endl;
+      if (_segments[i-1]->isFixedSpanRp() and (Session::getStage() > Anabatic::StageRepair)) {
+        cdebug_log(155,0) << "  -> FixedSpanRp after Repair -> ignore." << endl;
+        continue;
+      }
+      if (not currentNet) {
+        begin      = i - 1;
+        currentNet = _segments[begin]->getNet();
+        netSpan    = _segments[begin]->getCanonicalInterval();
+        continue;
+      }
+      
+      if (_segments[i-1]->getNet() != currentNet) {
+        cdebug_log(155,0) << "  -> break" << endl;
+        begin = i-1;
+        break;
+      }
+      Interval segInterval = _segments[i-1]->getCanonicalInterval();
+      if (segInterval.intersect( netSpan )) {
+        cdebug_log(155,0) << "  -> Agglomerate" << endl;
+        begin = i-1;
+        netSpan.merge( segInterval );
+      }
+    }
+
+    for ( end = lowerBound; end<_segments.size() ; end++ ) {
+      cdebug_log(155,0) << "  | next [" << end << "] " << _segments[end] << endl;
+      if (_segments[end]->getSourceU() >= interval.getVMax()) {
+        cdebug_log(155,0) << "    after interval max " << end << endl;
+        break;
+      }
+    }
+
+    cdebug_log(155,0) << "begin:" << begin << " end:" << end << endl;
     cdebug_tabw(155,-1);
   }
 
@@ -682,7 +793,7 @@ namespace Katana {
          and (cost.getRefElement()->getAxis() != getAxis())
          ) {
         Interval overlap = interval.getIntersection( _segments.back()->getCanonicalInterval() );
-        cdebug_log(155,0) << "overlap:" << overlap
+        cdebug_log(155,0) << "[npos] overlap:" << overlap
                           << " size:" << DbU::getValueString(overlap.getSize()) << endl;
         if (overlap.getSize() > 0) {
           cdebug_log(155,0) << "Same net overlap, increase delta shared." << endl;
@@ -697,7 +808,7 @@ namespace Katana {
 
     for ( ; begin < end ; begin++ ) {
       Interval overlap = interval.getIntersection( _segments[begin]->getCanonicalInterval() );
-      cdebug_log(155,0) << "overlap:" << overlap
+      cdebug_log(155,0) << "[" << begin << "] overlap:" << overlap
                         << " size:" << DbU::getValueString(overlap.getSize()) << endl;
       if (overlap.getSize() == 0) {
         cdebug_log(155,0) << "  No overlap with " << _segments[begin] << endl;
@@ -838,7 +949,7 @@ namespace Katana {
     cdebug_log(155,0) << "minFree:" << DbU::getValueString(minFree) << " (track min)" << endl;
 
     if (not (state & BeginIsTrackMin) and (begin > 0)) {
-      if ((_segments[begin]->getNet() == net) or _segments[begin]->isNonPref())
+      if ((_segments[begin]->getNet() == net) /*or _segments[begin]->isNonPref()*/)
         getPrevious( begin, net );
 
       if (begin != npos) {

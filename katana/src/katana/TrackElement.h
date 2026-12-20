@@ -131,6 +131,7 @@ namespace Katana {
       virtual bool                    isUserDefined          () const;
       virtual bool                    isAnalog               () const;
       virtual bool                    isShortNet             () const;
+      virtual bool                    isShortTerminal        () const;
       virtual bool                    isPriorityLocked       () const = 0;
     // Predicates.                                           
       inline  bool                    isCreated              () const;

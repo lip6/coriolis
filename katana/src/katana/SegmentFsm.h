@@ -166,6 +166,7 @@ namespace Katana {
              bool                   conflictSolveByPlaceds ();
              bool                   solveTerminalVsGlobal  ();
              bool                   solveTerminalVsPpGlobal ();
+             bool                   untangleTerminals      ();
              bool                   desaturate             ();
              bool                   slackenTopology        ( uint32_t flags=0 );
              bool                   solveFullBlockages     ();

@@ -190,6 +190,7 @@ namespace Katana {
               Interval           expandFreeInterval    ( DbU::Unit position, size_t& begin, size_t& end, uint32_t state, Net* ) const;
               void               getBeginIndex         ( DbU::Unit position, size_t& begin, uint32_t& state, Net* ) const;
               void               getOverlapBounds      ( Interval, size_t& begin, size_t& end, Net* net ) const;
+              void               getOverlapBounds2     ( Interval, size_t& begin, size_t& end, Net* net ) const;
               TrackCost&         addOverlapCost        ( TrackCost& ) const;
               void               getTerminalWeight     ( Interval, Net*, size_t& count, uint32_t& weight ) const;
               DbU::Unit          getSourcePosition     ( size_t index ) const;

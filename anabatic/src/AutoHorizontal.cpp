@@ -354,6 +354,12 @@ namespace Anabatic {
     Interval     targetConstraints = Interval(target->getCBYMin(),target->getCBYMax());
     bool         sourceGoStraight  = source->getGCell()->isGoStraight();
     bool         targetGoStraight  = target->getGCell()->isGoStraight();
+    DbU::Unit    height            = 0;
+
+    if (isShortTerminal()) {
+      cdebug_tabw(149,-1);
+      return false;
+    }
 
   // Expand by a tiny amount for the "contains" to work for sure.
     sourceConstraints.inflate( 1 );

@@ -63,6 +63,7 @@ namespace {
       return;
     }
 
+    cost.incOverlapCount();
     if (segment->getNet() != cost.getNet()) {
       cdebug_log(159,0) << segment->getNet() << " vs. " << cost.getNet() << endl;
       if (   segment->isBlockage()
@@ -181,6 +182,7 @@ namespace {
     //                     << endl;
     // }
 
+    cost.mergeMinRpDistance( segment->base()->getRpDistance() );
     if (   cost.isForGlobal()
        and segment->isLocal()
        and (segment->base()->getRpDistance() <  2)
@@ -562,6 +564,13 @@ namespace Katana {
     cdebug_log(9000,0) << "Deter| NegociateWindow::_negociate()" << endl;
     cdebug_log(159,1) << "NegociateWindow::_negociate() - " << _segments.size() << endl;
 
+  //DebugSession::addToTrace( getCell()->getNet( "clk" ));
+  //DebugSession::addToTrace( getCell()->getNet( "subckt_924_cv32e40p_alu$cv32e40p_core.ex_stage_i.alu_i_f_$abc$178260$new_n511" ));
+  //DebugSession::addToTrace( getCell()->getNet( "$abc$71845$new_n8731_hfns_0" ));
+  //DebugSession::addToTrace( getCell()->getNet( "$abc$71845$new_n8743" ));
+  //DebugSession::addToTrace( getCell()->getNet( "mem_wdata[19]" ));
+  //DebugSession::addToTrace( getCell()->getNet( "mem_wdata[20]" ));
+
     cmess1 << "     o  Negociation Stage." << endl;
 
     bool          printLineFeed = false;
@@ -620,17 +629,19 @@ namespace Katana {
       event->process( _eventQueue, _eventHistory, _eventLoop );
       count++;
 
-      // if (RoutingEvent::getProcesseds() == 50706) {
+      // if (RoutingEvent::getProcesseds() == 169750) {
       //   DebugSession::open( 159, 160 );
       // }
 
-      // if (RoutingEvent::getProcesseds() == 50708) {
+      // if (RoutingEvent::getProcesseds() == 169760) {
       //   DebugSession::close();
       // }
 
-      // size_t stopEvent = 50706;
+      // size_t stopEvent = 10455;
       // if (   (RoutingEvent::getProcesseds() > stopEvent )
-      //    and (RoutingEvent::getProcesseds() < stopEvent+4)) {
+      //    and (RoutingEvent::getProcesseds() < stopEvent+10)) {
+      //   cout.flush();
+      //   cerr.flush();
       //   UpdateSession::close();
       //   ostringstream message;
       //   message << "After processing RoutingEvent " << (count-1) << ".";
@@ -728,7 +739,7 @@ namespace Katana {
         // }
       }
 
-    //_negociateRepair();
+      if (printLineFeed) cmess2 << endl;
     }
 
     if (_katana->getConfiguration()->runPackStage()) {
@@ -786,7 +797,7 @@ namespace Katana {
             cmess2 << "        <pack.event:" << tty::bold << setw(8) << setfill('0')
                    << RoutingEvent::getProcesseds() << tty::reset
                    << " remains:" << right << setw(8) << setfill('0')
-                   << _eventQueue.size() << ">"
+                   << (historySize - i) << ">"
                    << setfill(' ') << tty::reset << tty::cr;
             cmess2.flush();
             printLineFeed = true;

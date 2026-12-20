@@ -273,6 +273,7 @@ namespace Anabatic {
       inline         bool                isWide                     () const;
       inline         bool                isShortNet                 () const;
       inline         bool                isNoMoveUp                 () const;
+                     bool                isShortTerminal            () const;
              virtual bool                _canSlacken                () const = 0;
                      bool                canReduce                  ( Flags flags=Flags::WithPerpands ) const;
                      bool                mustRaise                  () const;

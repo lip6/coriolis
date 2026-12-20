@@ -25,6 +25,7 @@
 #include "hurricane/ViaLayer.h"
 #include "hurricane/Horizontal.h"
 #include "hurricane/Vertical.h"
+#include "hurricane/RoutingPad.h"
 #include "crlcore/RoutingGauge.h"
 #include "anabatic/Session.h"
 #include "anabatic/AutoContactTerminal.h"
@@ -916,6 +917,46 @@ namespace Anabatic {
         if (segment->isTerminal()) return true;
       }
     }
+    return false;
+  }
+
+
+  bool  AutoSegment::isShortTerminal () const
+  {
+    cdebug_log(149,1) << "AutoSegment::isShortTerminal" << this << endl;
+
+    AutoContact* source = getAutoSource();
+    AutoContact* target = getAutoTarget();
+    DbU::Unit    height = 0;
+
+    if (source->isHTee() or source->isVTee() or target->isHTee() or target->isVTee()) {
+      cdebug_tabw(149,-1);
+      return false;
+    }
+
+    if (source->isTerminal()) {
+      if (isHorizontal())
+        height = (static_cast<RoutingPad*>(source->getAnchor()))->getBoundingBox().getHeight();
+      else
+        height = (static_cast<RoutingPad*>(source->getAnchor()))->getBoundingBox().getWidth();
+    }
+    if (target->isTerminal()) {
+      if (isHorizontal())
+        height = std::min( height, (static_cast<RoutingPad*>(target->getAnchor()))->getBoundingBox().getHeight() );
+      else
+        height = std::min( height, (static_cast<RoutingPad*>(target->getAnchor()))->getBoundingBox().getWidth() );
+    }
+    cdebug_log(149,0) << "height="          << DbU::getValueString(height)
+                      << " anchoredLength=" << DbU::getValueString(getAnchoredLength())
+                      << " (pitch="         << DbU::getValueString(getPitch()) << ")" << endl;
+    if (height >= 4*getPitch()) {
+      if (not (_flags & (SegGlobal|SegWeakGlobal)) and (getAnchoredLength() < 5*getPitch())) {
+        cdebug_log(149,0) << "Too short terminal segment to slacken." << endl;
+        cdebug_tabw(149,-1);
+        return true;
+      }
+    }
+    cdebug_tabw(149,-1);
     return false;
   }
 

@@ -1251,6 +1251,10 @@ namespace Katana {
     Net*          net   = _segment->getNet();
     Interval      uside = _segment->base()->getAutoSource()->getGCell()->getSide ( Anabatic::perpandicularTo(_segment->getDirection())/*, false*/ );
     RoutingPlane* plane = Session::getKatanaEngine()->getRoutingPlaneByLayer(_segment->getLayer());
+    if (_segment->isNonPref()) {
+      plane = Session::getKatanaEngine()->getRoutingPlaneByIndex( plane->getDepth()+1 );
+      if (not plane) return false;
+    }
 
     cdebug_tabw(159,1);
     for ( Track* track : Tracks_Range::get(plane,uside)) {
@@ -1517,7 +1521,7 @@ namespace Katana {
        and _fsm.getCost(0)->isOverlapSpanRp()
        and (getSegment()->base()->getRpDistance() == 0)
        and (data->getRipupCount() == 1)) {
-      cerr << "TRAPPED terminal " << getSegment() << endl;
+    //cerr << "TRAPPED terminal " << getSegment() << endl;
       isTrappedTerminal = true;
     }
 

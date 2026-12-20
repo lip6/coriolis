@@ -148,6 +148,8 @@ namespace Katana {
       inline       DbU::Unit     getFreeLength           () const;
       inline       int           getRipupCount           () const;
       inline       uint32_t      getDataState            () const;
+      inline       size_t        getOverlapCount         () const;
+      inline       uint32_t      getMinRpDistance        () const;
       inline       uint32_t      setFlags                ( uint32_t );
       inline       void          setTrack                ( Track*, size_t begin, size_t end );
       inline       void          setForGlobal            ();
@@ -165,6 +167,7 @@ namespace Katana {
       inline       void          setForcedAxisChange     ();
       inline       void          setBlacklisted          ();
       inline       void          setPrioritizeAxisWeight ();
+      inline       void          incOverlapCount         ( size_t delta=1 );
       inline       void          incTerminals            ( uint32_t );
       inline       void          incDelta                ( DbU::Unit );
       inline       void          incDeltaPerpand         ( DbU::Unit );
@@ -173,6 +176,7 @@ namespace Katana {
       inline       void          setLonguestOverlap      ( DbU::Unit );
       inline       void          setFreeLength           ( DbU::Unit );
       inline       void          setRefTrackFree         ( const Interval& );
+      inline       void          mergeMinRpDistance      ( uint32_t );
       inline       void          mergeRipupCount         ( int );
       inline       void          mergeDataState          ( uint32_t );
       inline       bool          selectNextTrack         ();
@@ -189,6 +193,8 @@ namespace Katana {
     private:
       uint32_t      _flags;
       size_t        _span;
+      size_t        _overlapCount;
+      uint32_t      _minRpDistance;
       DbU::Unit     _refCandidateAxis;
       DbU::Unit     _symCandidateAxis;
       std::vector< std::tuple<Track*,size_t,size_t> >
@@ -259,6 +265,8 @@ namespace Katana {
   inline       DbU::Unit     TrackCost::getAxisWeight           () const { return _axisWeight; }
   inline       int           TrackCost::getRipupCount           () const { return _ripupCount; }
   inline       uint32_t      TrackCost::getDataState            () const { return _dataState; }
+  inline       size_t        TrackCost::getOverlapCount         () const { return _overlapCount; }
+  inline       uint32_t      TrackCost::getMinRpDistance        () const { return _minRpDistance; }
   inline       uint32_t      TrackCost::setFlags                ( uint32_t mask ) { _flags |= mask; return _flags; }
   inline       void          TrackCost::setForGlobal            () { _flags |= ForGlobal; }
   inline       void          TrackCost::setBlockage             () { _flags |= Blockage; }
@@ -275,16 +283,18 @@ namespace Katana {
   inline       void          TrackCost::setForcedAxisChange     () { _flags |= ForcedAxisChange; }
   inline       void          TrackCost::setBlacklisted          () { _flags |= Blacklisted; }
   inline       void          TrackCost::setPrioritizeAxisWeight () { _flags |= PrioritizeAxisWeight; }
+  inline       void          TrackCost::incOverlapCount         ( size_t delta )            { _overlapCount += delta; }
   inline       void          TrackCost::incTerminals            ( uint32_t terminals    )   { _terminals    += terminals; }
   inline       void          TrackCost::incDelta                ( DbU::Unit delta )         { _delta        += delta; }
   inline       void          TrackCost::incDeltaPerpand         ( DbU::Unit delta )         { _deltaPerpand += delta; }
   inline       void          TrackCost::incDeltaShared          ( DbU::Unit delta )         { _deltaShared  += delta; }
   inline       void          TrackCost::incAxisWeight           ( DbU::Unit weight )        { _axisWeight   += weight; }
-  inline       void          TrackCost::setLonguestOverlap      ( DbU::Unit overlap )       { _longuestOverlap = std::max( overlap, _longuestOverlap ); }
-  inline       void          TrackCost::setFreeLength           ( DbU::Unit length )        { _freeLength      = std::min( length , _freeLength      ); }
+  inline       void          TrackCost::setLonguestOverlap      ( DbU::Unit overlap )       { _longuestOverlap = std::max( overlap   , _longuestOverlap ); }
+  inline       void          TrackCost::setFreeLength           ( DbU::Unit length )        { _freeLength      = std::min( length    , _freeLength      ); }
   inline       void          TrackCost::setRefTrackFree         ( const Interval& refFree ) { _refTrackFree    = refFree; }
-  inline       void          TrackCost::mergeRipupCount         ( int count )               { _ripupCount      = std::max( count  , _ripupCount      ); }
-  inline       void          TrackCost::mergeDataState          ( uint32_t state )          { _dataState       = std::max( state  , _dataState       ); }
+  inline       void          TrackCost::mergeRipupCount         ( int count )               { _ripupCount      = std::max( count     , _ripupCount      ); }
+  inline       void          TrackCost::mergeDataState          ( uint32_t state )          { _dataState       = std::max( state     , _dataState       ); }
+  inline       void          TrackCost::mergeMinRpDistance      ( uint32_t rpDistance )     { _minRpDistance   = std::min( rpDistance, _minRpDistance   ); }
   inline       string        TrackCost::_getTypeName            () const { return "TrackCost"; }
 
 

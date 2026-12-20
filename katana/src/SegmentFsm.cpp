@@ -683,7 +683,6 @@ namespace Katana {
   // FOR ANALOG ONLY.
   //flags |= TrackCost::IgnoreSharedLength;
     sort( _costs.begin(), _costs.end(), TrackCost::Compare(flags) );
-
     if ((_costs.size() == 1) and (segment1->base()->getRpDistance() == 0)) {
       segment1->setFlags( TElemOneTrack );
     } else {
@@ -1273,7 +1272,7 @@ namespace Katana {
       size_t   begin;
       size_t   end;
 
-      getTrack1(0)->getOverlapBounds ( overlap, begin, end, segment->getNet() );
+      getTrack1(0)->getOverlapBounds( overlap, begin, end, segment->getNet() );
       for ( ; begin<end ; ++begin ) {
         TrackElement* other        = getTrack1(0)->getSegment(begin);
         Interval      otherOverlap = other->getCanonicalInterval();
@@ -1296,6 +1295,76 @@ namespace Katana {
     
     cdebug_tabw(159,-1);
     return success;
+  }
+
+
+  bool  SegmentFsm::untangleTerminals ()
+  {
+    cdebug_log(159,1) << "SegmentFsm::untangleTerminals()" << endl;
+
+    TrackElement* segment  = getEvent()->getSegment();
+    Interval      overlap  = segment->getCanonicalInterval();
+    size_t        begin    = Track::npos;
+    size_t        end      = Track::npos;
+
+    if (   _costs.empty()
+       or (segment->base()->getRpDistance() > 0)
+       or (_costs[0]->getMinRpDistance() > 0)
+       or (_costs[0]->getOverlapCount () > 1)) {
+      cdebug_log(159,1) << "Not a simple tangle (1)" << endl;
+      cdebug_tabw(159,-1);
+      return false;
+    }
+
+    _costs[0]->getTrack()->getOverlapBounds( overlap, begin, end, segment->getNet() );
+    TrackElement* other = _costs[0]->getTrack()->getSegment( begin );
+    if (not other) {
+      cdebug_log(159,1) << "No overlaping segment, strange" << endl;
+      cdebug_tabw(159,-1);
+      return false;
+    }
+
+    if (   _costs.empty()
+       or (segment->base()->getRpDistance() > 0)
+       or (_costs[0]->getMinRpDistance() > 0)
+       or (_costs[0]->getOverlapCount () > 1)) {
+      cdebug_log(159,1) << "Not a simple tangle (1)" << endl;
+      cdebug_tabw(159,-1);
+      return false;
+    }
+
+    AutoSegment* segmentBase = segment->base();
+    AutoSegment* otherBase   = other->base();
+
+    AutoContact* segmentTerm = segmentBase->getAutoSource();
+    if (segmentTerm->isTerminal()) segmentTerm = segmentBase->getAutoTarget();
+
+    AutoContact* otherTerm = otherBase->getAutoSource();
+    if (otherTerm->isTerminal()) otherTerm = otherBase->getAutoTarget();
+
+    Box segmentCb = segmentTerm->getConstraintBox();
+    Box otherCb   = otherTerm  ->getConstraintBox();
+    if (segment->isHorizontal()) {
+      if (segmentTerm->getX() < otherTerm->getX()) {
+        DbU::Unit separate = (otherCb.getXMin() + segmentCb.getXMax()) / 2;
+        segmentTerm->restrictConstraintBox( segmentCb.getXMin(), separate, Flags::Vertical );
+        otherTerm  ->restrictConstraintBox( separate,   otherCb.getXMax(), Flags::Vertical );
+      } else {
+        DbU::Unit separate = (segmentCb.getXMin() + otherCb.getXMax()) / 2;
+        segmentTerm->restrictConstraintBox( separate, segmentCb.getXMax(), Flags::Vertical );
+        otherTerm  ->restrictConstraintBox(   otherCb.getXMin(), separate, Flags::Vertical );
+      }
+    } else {
+      cdebug_log(159,1) << "Vertical tangle not implemented yet." << endl;
+      cdebug_tabw(159,-1);
+      return false;
+    }
+
+    Manipulator(segment,*this).ripupPerpandiculars();
+    Manipulator(other  ,*this).ripupPerpandiculars();
+
+    cdebug_tabw(159,-1);
+    return true;
   }
 
 
@@ -1405,7 +1474,6 @@ namespace Katana {
         case DataNegociate::ConflictSolveByHistory:
         case DataNegociate::MoveUp:
         case DataNegociate::MaximumSlack:
-          cerr << "We are about to fail on " << segment << endl;
           nextState = DataNegociate::Unimplemented;
           success   = solveTerminalVsPpGlobal();
           break;
@@ -1525,6 +1593,15 @@ namespace Katana {
               success = conflictSolveByPlaceds();
               if (success) break;
             }
+          }
+        }
+        if (nextState == DataNegociate::MoveUp) {
+          if (   not _costs.empty()
+             and (segment->base()->getRpDistance() == 0)
+             and (_costs[0]->getMinRpDistance() == 0)
+             and (_costs[0]->getOverlapCount () == 1)) {
+            success = untangleTerminals();
+            if (success) break;
           }
         }
       case DataNegociate::Unimplemented:

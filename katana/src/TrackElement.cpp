@@ -170,6 +170,7 @@ namespace Katana {
   bool           TrackElement::isNonPref            () const { return false; }
   bool           TrackElement::isNonPrefOnVSmall    () const { return false; }
   bool           TrackElement::isShortNet           () const { return false; }
+  bool           TrackElement::isShortTerminal      () const { return false; }
 // Predicates.
   bool           TrackElement::isFixedSpan          () const { return false; }
   bool           TrackElement::isFixedSpanRp        () const { return false; }

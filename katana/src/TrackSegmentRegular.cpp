@@ -89,6 +89,7 @@ namespace Katana {
 
     if (not track) return;
 
+    cdebug_log(155,0) << "TrackSegmentRegular::addOverlapCost() ripupLimit=" << ripupLimit << endl;
     cost.setFlags( (isLocal() and (depth >= 3)) ? TrackCost::LocalAndTopDepth : 0 );
     cost.setFlags( (isAnalog()) ? TrackCost::Analog : 0 );
     if (isGlobal()) cost.setForGlobal();
