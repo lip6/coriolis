@@ -255,6 +255,11 @@ template<> inline std::string  getString<const int&> ( const int& i )
 template<> inline std::string  getString<const long&> ( const long& l )
 { std::ostringstream os (""); os << l; return os.str(); }
 
+// Signed long long is distinct from long: int64_t uses long long on macOS.
+// Keep the signed and unsigned 64-bit integer conversions symmetric.
+template<> inline std::string  getString<const long long&> ( const long long& ll )
+{ std::ostringstream os (""); os << ll; return os.str(); }
+
 template<> inline std::string  getString<const unsigned int&>  ( const unsigned int& u )
 { std::ostringstream os (""); os << u; return os.str(); }
 
@@ -289,6 +294,9 @@ template<> inline std::string  getString<const int*> ( const int* i )
 
 template<> inline std::string  getString<const long*> ( const long* l )
 { std::ostringstream os (""); os << *l; return os.str(); }
+
+template<> inline std::string  getString<const long long*> ( const long long* ll )
+{ std::ostringstream os (""); os << *ll; return os.str(); }
 
 template<> inline std::string  getString<const unsigned int*>  ( const unsigned int* u )
 { std::ostringstream os (""); os << *u; return os.str(); }
@@ -329,6 +337,9 @@ template<> inline std::string  getString<int*> ( int* i )
 template<> inline std::string  getString<long*> ( long* l )
 { std::ostringstream os (""); os << *l; return os.str(); }
 
+template<> inline std::string  getString<long long*> ( long long* ll )
+{ std::ostringstream os (""); os << *ll; return os.str(); }
+
 template<> inline std::string  getString<unsigned int*>  ( unsigned int* u )
 { std::ostringstream os (""); os << *u; return os.str(); }
 
@@ -367,6 +378,12 @@ template<> inline std::string  getString<int> ( int i )
 
 template<> inline std::string  getString<long> ( long l )
 { std::ostringstream os (""); os << l; return os.str(); }
+
+// The GDS reader names SREFs using an int64_t counter. Without this
+// specialization, on macOS every SREF gets the same unsupported-type
+// placeholder instead of its numeric index, causing duplicate instances.
+template<> inline std::string  getString<long long> ( long long ll )
+{ std::ostringstream os (""); os << ll; return os.str(); }
 
 template<> inline std::string  getString<unsigned int>  ( unsigned int u )
 { std::ostringstream os (""); os << u; return os.str(); }
