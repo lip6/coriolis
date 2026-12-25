@@ -24,7 +24,8 @@ class Rules ( object ):
 
        value = oroshi.rules.minEnclosure_pImplant_active
 
-    Only the rules defined in the Rules.ruleSet list will be loaded.
+    Rules in Rules.ruleSet are loaded on first access and cached.
+    A device therefore does not require rules for unrelated device types.
     """
 
     ruleSet = [ 'minSpacing_nWell'
@@ -113,7 +114,7 @@ class Rules ( object ):
 
     def __init__ ( self ):
         """
-        Create an empty rule set. The rules must be loaded afterwards by calling
+        Create an empty rule set. The technology must be attached afterwards by calling
         ``Rules.load()``.
         """
         trace( 100, '\tRules.__init__()\n' )
@@ -125,7 +126,7 @@ class Rules ( object ):
 
     def load ( self, dtr ):
         """
-        Load the rule set from the technology into the Rules object.
+        Attach the technology; resolve its rules only when requested.
 
         .. note:: The ``dtr`` parameter is just another name for the currently
                   used Hurricane::Technology.
@@ -135,7 +136,18 @@ class Rules ( object ):
             print( Error( 1, 'Rules.load(): Attempt to load rules from DTR a second time (ignored).' ))
             return
         self.dtr = dtr
-        for rule in Rules.ruleSet: self.addAttr(rule)
+
+    def __getattr__ ( self, attribute ):
+        # Unknown attributes are not rules (in particular, hasattr() probes
+        # made by Stack.__setattr__).  Resolve only declared rule names.
+        if attribute not in self.ruleSet or self.__dict__.get('dtr') is None:
+            raise AttributeError(attribute)
+
+        self.addAttr(attribute)
+        if attribute not in self.__dict__:
+            # Do not silently substitute a value for a missing required rule.
+            raise AttributeError("Missing technology rule: {}".format(attribute))
+        return self.__dict__[attribute]
 
     def getRealLayer ( self, stdName ):
         """
