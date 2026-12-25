@@ -21,7 +21,7 @@ Cfg.getParamBool( 'misc.info'         ).setBool( False )
 Cfg.getParamBool( 'misc.bug'          ).setBool( False )
 Cfg.getParamBool( 'misc.logMode'      ).setBool( False )
 Cfg.getParamBool( 'misc.verboseLevel1').setBool( True  )
-Cfg.getParamBool( 'misc.verboseLevel2').setBool( True  )
+Cfg.getParamBool( 'misc.verboseLevel2').setBool( False )
 
 param = Cfg.getParamInt( 'misc.minTraceLevel' )
 param.setInt( 100000 )

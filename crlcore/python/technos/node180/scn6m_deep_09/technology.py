@@ -93,25 +93,22 @@ POLY2.setMinimalSize   (           l(2.0) )
 POLY2.setExtentionCap  ( poly    , l(1.0) )
 
 # Routing Layers (symbolic).
+# Keep the spacing rules already registered by common.technology.
+# SpacingRules rejects a second default rule, so repeating it here
+# never changed the effective spacing.
 METAL1 .setMinimalSize   (           l( 2.0) )
 METAL1 .setExtentionCap  ( metal1  , l( 2.0) )
 METAL1 .setExtentionWidth( metal1  , l( 1.0) )
-METAL1 .setMinimalSpacing(           l( 6.0) )
 METAL2 .setMinimalSize   (           l( 4.0) )
 METAL2 .setExtentionCap  ( metal2  , l( 2.0) )
-METAL2 .setMinimalSpacing(           l( 6.0) )
 METAL3 .setMinimalSize   (           l( 4.0) )
 METAL3 .setExtentionCap  ( metal3  , l( 2.0) )
-METAL3 .setMinimalSpacing(           l( 6.0) )
 METAL4 .setMinimalSize   (           l( 4.0) )
 METAL4 .setExtentionCap  ( metal4  , l( 2.0) )
-METAL4 .setMinimalSpacing(           l( 6.0) )
 METAL5 .setMinimalSize   (           l( 4.0) )
 METAL5 .setExtentionCap  ( metal5  , l( 2.0) )
-METAL5 .setMinimalSpacing(           l( 6.0) )
 METAL6 .setMinimalSize   (           l(10.0) )
 METAL6 .setExtentionCap  ( metal6  , l( 5.0) )
-METAL6 .setMinimalSpacing(           l( 6.0) )
 #METAL7 .setMinimalSize   (           l( 2.0) )
 #METAL7 .setExtentionCap  ( metal7  , l( 1.0) )
 #METAL8 .setMinimalSize   (           l( 2.0) )
