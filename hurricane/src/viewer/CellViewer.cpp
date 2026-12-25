@@ -254,7 +254,7 @@ namespace Hurricane {
       actionMenu = menuBar()->addMenu( menu );
       actionMenu->setObjectName( absolutePath );
     } else {
-      menu->setStyleSheet( "font-family: Bitstream Vera Sans Mono" );
+      menu->setFont( Graphics::getFixedFont() );
 
       QAction* parentMenu = _getParentMenu( absolutePath );
       if (parentMenu == NULL) return NULL;

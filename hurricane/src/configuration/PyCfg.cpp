@@ -129,7 +129,6 @@ extern "C" {
   PyMODINIT_FUNC PyInit_Cfg ( void )
   {
     cdebug_log(20,0) << "PyInit_Cfg() (Python3+template)" << endl;
-    cerr << "PyInit_Cfg() (Python3+template)" << endl;
     
     PyObject* module = PyModule_Create( &PyCfg_ModuleDef );
     if (not module) {
@@ -164,9 +163,6 @@ extern "C" {
     PyDict_SetItemString( dictionnary, "HurricaneError"  , HurricaneError );
 
     cdebug_log(20,0)
-      << "Cfg.so loaded " << (void*)&typeid(string)
-      << " (" << demangle(typeid(string).name()) << ")" << endl;
-    cerr
       << "Cfg.so loaded " << (void*)&typeid(string)
       << " (" << demangle(typeid(string).name()) << ")" << endl;
 

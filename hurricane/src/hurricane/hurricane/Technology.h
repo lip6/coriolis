@@ -121,6 +121,7 @@ namespace Hurricane {
               DeviceDescriptor*      getDeviceDescriptor     ( const Name& );
               ModelDescriptor*       getModelDescriptor      (const Name& );
       inline  ModelDescriptors&      getModelDescriptors     ();
+              bool                   hasUnitRule             ( std::string ruleName ) const;
               PhysicalRule*          getUnitRule             ( std::string ruleName ) const;
               PhysicalRule*          getPhysicalRule         ( std::string ruleName ) const;
               PhysicalRule*          getPhysicalRule         ( std::string ruleName

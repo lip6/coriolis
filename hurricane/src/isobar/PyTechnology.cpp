@@ -241,6 +241,20 @@ extern "C" {
   }
 
 
+  static PyObject* PyTechnology_hasUnitRule ( PyTechnology *self, PyObject* args )
+  {
+    METHOD_HEAD("Technology.hasUnitRule()")
+    bool rvalue = false;
+    HTRY
+      char* name = NULL;
+      if (not PyArg_ParseTuple(args,"s:Technology.hasUnitRule", &name)) return NULL;
+      rvalue = techno->hasUnitRule( name );
+    HCATCH
+    if (rvalue) Py_RETURN_TRUE;
+    Py_RETURN_FALSE;
+  }
+
+
   static PyObject* PyTechnology_getUnitRule ( PyTechnology *self, PyObject* args )
   {
     cdebug.log(49) << "PyTechnology_getUnitRule()" << endl;
@@ -483,6 +497,8 @@ extern "C" {
                              , "Allows to change the technology name." }
     , { "setSymbolicLayer"   , (PyCFunction)PyTechnology_setSymbolicLayer     , METH_VARARGS
                              , "Mark a Layer as the symbolic one (by name or by Layer)." }
+    , { "hasUnitRule"        , (PyCFunction)PyTechnology_hasUnitRule          , METH_VARARGS
+                             , "Check whether a named Unit Rule exists without raising an error." }
     , { "getUnitRule"        , (PyCFunction)PyTechnology_getUnitRule          , METH_VARARGS
                              , "Returns the Unit Rule named name." }
     , { "getPhysicalRule"    , (PyCFunction)PyTechnology_getPhysicalRule      , METH_VARARGS

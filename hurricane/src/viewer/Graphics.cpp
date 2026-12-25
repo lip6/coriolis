@@ -19,6 +19,7 @@
 #include <QBrush>
 #include <QPen>
 #include <QApplication>
+#include <QFontDatabase>
 #include <QDesktopWidget>
 #include "hurricane/Name.h"
 #include "hurricane/Exception.h"
@@ -107,7 +108,8 @@ namespace Hurricane {
   {
     const QFont defaultFont = QApplication::font ();
 
-    QFont fixedFont ( "Bitstream Vera Sans Mono", defaultFont.pointSize()+scale );
+    QFont fixedFont ( QFontDatabase::systemFont(QFontDatabase::FixedFont) );
+    if (defaultFont.pointSize()+scale > 0) fixedFont.setPointSize( defaultFont.pointSize()+scale );
     fixedFont.setWeight    ( weight );
     fixedFont.setItalic    ( italic );
     fixedFont.setUnderline ( underline );

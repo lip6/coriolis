@@ -259,7 +259,7 @@ def staticInitialization ():
                 vprint( 1, '     - No NDA/addons protected plugins directory.' )
                 vprint( 1, '       ({}).'.format( pythonDir ))
         else:
-            vprint( 1, '     - No NDA protected plugins.' )
+            vprint( 2, '     - No NDA protected plugins.' )
     except Exception as e:
         showPythonTrace( __file__, e )
     loaded = True
