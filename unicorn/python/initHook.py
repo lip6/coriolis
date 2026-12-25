@@ -81,7 +81,7 @@ def unicornConfigure ( **kw ):
                     print( WarningMessage( 'Plugin "{}" do not provides the unicornHook() method, skipped.' \
                                            .format(moduleName) ))
                 continue
-            vprint( 1, '     - "{}".'.format( module.__name__ ))
+            vprint( 2, '     - "{}".'.format( module.__name__ ))
             module.__dict__['unicornHook']( **kw )
         except ErrorMessage as e:
             showStackTrace( e.trace )
