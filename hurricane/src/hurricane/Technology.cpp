@@ -510,6 +510,17 @@ namespace Hurricane {
   }
   
   
+  // Optional technology capabilities must be queried without raising an error
+  // when an older technology does not declare them. Keep getUnitRule() strict
+  // for callers accessing mandatory rules.
+  bool Technology::hasUnitRule ( string ruleNameStr ) const
+  {
+    Name         ruleName ( ruleNameStr );
+    PhysicalRule search   ( ruleName, "" );
+    return _unitRules.find( &search ) != _unitRules.end();
+  }
+
+
   PhysicalRule* Technology::getUnitRule ( string ruleNameStr ) const
   {
     Name         ruleName ( ruleNameStr );

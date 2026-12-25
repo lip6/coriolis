@@ -238,13 +238,15 @@ class Bulk ( object ):
                        , width
                        , self.usource-width//2
                        , self.utarget+width//2 )
-      width += 2* self.stack.minEnclosure_bImplant_active
-      Horizontal.create( bulkNet
-                       , self.stack.bImplantLayer
-                       , self.axis
-                       , width
-                       , self.usource-width//2
-                       , self.utarget+width//2 )
+      # A bulk tie still needs active and contacts when its implant is implicit.
+      if self.stack.bImplantLayer is not None:
+        width += 2* self.stack.minEnclosure_bImplant_active
+        Horizontal.create( bulkNet
+                         , self.stack.bImplantLayer
+                         , self.axis
+                         , width
+                         , self.usource-width//2
+                         , self.utarget+width//2 )
 
       for xcontact, enabled in self.ucontactsBulk:
         if enabled:
@@ -311,13 +313,15 @@ class Bulk ( object ):
                      , width
                      , self.usource-width//2
                      , self.utarget+width//2 )
-      width += 2*self.stack.minEnclosure_bImplant_active
-      Vertical.create( bulkNet
-                     , self.stack.bImplantLayer
-                     , self.axis
-                     , width
-                     , self.usource-width//2
-                     , self.utarget+width//2 )
+      # A bulk tie still needs active and contacts when its implant is implicit.
+      if self.stack.bImplantLayer is not None:
+        width += 2*self.stack.minEnclosure_bImplant_active
+        Vertical.create( bulkNet
+                       , self.stack.bImplantLayer
+                       , self.axis
+                       , width
+                       , self.usource-width//2
+                       , self.utarget+width//2 )
 
       for icontact in range(len(self.ucontacts)):
         if    (icontact   == 0                   and self.stack.hasSouthBulk()) \
@@ -485,12 +489,15 @@ class Stack ( object ):
                       ]:
         raise Error( 3, 'Stack.__getattr__(): Do not access directly rule "%s".' % attribute )
       
-      if self.isNmos():
-        if attribute == 'minEnclosure_tImplant_active': return getattr(Stack.rules,'minEnclosure_nImplant_active')
-        if attribute == 'minEnclosure_bImplant_active': return getattr(Stack.rules,'minEnclosure_pImplant_active')
-      else:
-        if attribute == 'minEnclosure_tImplant_active': return getattr(Stack.rules,'minEnclosure_pImplant_active')
-        if attribute == 'minEnclosure_bImplant_active': return getattr(Stack.rules,'minEnclosure_nImplant_active')
+      # An implicit implant has no drawn mask, hence no mask enclosure.
+      # Do not request a fictitious physical rule for this case. Clearance
+      # between the active regions is handled separately in computeDimensions().
+      if attribute == 'minEnclosure_tImplant_active':
+        if self.tImplantLayer is None: return 0
+        return getattr(Stack.rules, 'minEnclosure_{}_active'.format(self.tImplantName))
+      if attribute == 'minEnclosure_bImplant_active':
+        if self.bImplantLayer is None: return 0
+        return getattr(Stack.rules, 'minEnclosure_{}_active'.format(self.bImplantName))
       
       return getattr(Stack.rules,attribute)
 
@@ -596,13 +603,19 @@ class Stack ( object ):
     if bulkType & 0x0008: self.flags |= Stack.WestBulk
 
     if self.isNmos():
-      self.tImplantLayer = rules.getRealLayer( 'nImplant' )
-      self.bImplantLayer = rules.getRealLayer( 'pImplant' )
+      self.tImplantName  = 'nImplant'
+      self.bImplantName  = 'pImplant'
       self.wellLayer     = None
     else:
-      self.tImplantLayer = rules.getRealLayer( 'pImplant' )
-      self.bImplantLayer = rules.getRealLayer( 'nImplant' )
+      self.tImplantName  = 'pImplant'
+      self.bImplantName  = 'nImplant'
       self.wellLayer     = rules.getRealLayer( 'nWell' )
+
+    # The transistor and bulk use opposite dopant types. The technology
+    # decides independently whether each type needs a drawn implant mask;
+    # neither the electrical dopant type nor the well selection changes.
+    self.tImplantLayer = rules.getImplantLayer( self.tImplantName )
+    self.bImplantLayer = rules.getImplantLayer( self.bImplantName )
 
     return
 
@@ -970,10 +983,27 @@ class Stack ( object ):
                    + self.minEnclosure_active_cut0     \
                    + self.minEnclosure_tImplant_active \
                    + self.minEnclosure_bImplant_active
-    vBulkDistance2 = self.minWidth_cut0//2          \
-                   + self.minEnclosure_active_cut0  \
-                   + self.minSpacing_nImplant_pImplant
-    self.vBulkDistance = max( vBulkDistance1, vBulkDistance2 )
+    if self.tImplantLayer is not None and self.bImplantLayer is not None:
+      # Preserve the existing distance calculation for two explicit masks.
+      vBulkDistance2 = self.minWidth_cut0//2          \
+                     + self.minEnclosure_active_cut0  \
+                     + self.minSpacing_nImplant_pImplant
+      self.vBulkDistance = max( vBulkDistance1, vBulkDistance2 )
+    else:
+      # With an implicit implant, there is no pair of mask edges to space.
+      # Instead reserve an active-to-active gap and, for each mask that does
+      # exist, its enclosure plus its clearance to the opposite active.
+      # A technology may provide conservative values for context-dependent
+      # rules until more detailed well-dependent rules are supported.
+      clearance = self.minSpacing_active
+      if self.tImplantLayer is not None:
+        clearance = max( clearance, self.minEnclosure_tImplant_active
+                         + getattr(Stack.rules, 'minSpacing_{}_active'.format(self.tImplantName)) )
+      if self.bImplantLayer is not None:
+        clearance = max( clearance, self.minEnclosure_bImplant_active
+                         + getattr(Stack.rules, 'minSpacing_{}_active'.format(self.bImplantName)) )
+      self.vBulkDistance = max( vBulkDistance1
+                              , self.minWidth_cut0//2 + self.minEnclosure_active_cut0 + clearance )
 
     activeHeight  = self.w + 2*self.hTrackDistance
     self.ypitches = activeHeight // self.horPitch
@@ -1181,9 +1211,12 @@ class Stack ( object ):
     if not activeNet: activeNet = Net.create( self.device, 'active' )
     activeNet.setAutomatic( True )
 
-    tImplantNet = self.device.getNet( 'nImplant' )
-    if not tImplantNet: tImplantNet = Net.create( self.device, 'nImplant' )
-    tImplantNet.setAutomatic( True )
+    # The auxiliary implant net exists only when a mask will be drawn.
+    # Preserve its creation order for existing explicit-mask technologies.
+    if self.tImplantLayer is not None:
+      tImplantNet = self.device.getNet( 'nImplant' )
+      if not tImplantNet: tImplantNet = Net.create( self.device, 'nImplant' )
+      tImplantNet.setAutomatic( True )
 
     active      = rules.getRealLayer( 'active' )
     width       = self.w
@@ -1192,6 +1225,10 @@ class Stack ( object ):
     xoffset     = self.activeOffsetX
     yoffset     = self.activeOffsetY
     segment     = Horizontal.create( activeNet, active, yoffset+axis, width, xoffset, xoffset+length )
+
+    # An implicit implant has no mask polygon. The active geometry
+    # above is drawn in either case.
+    if self.tImplantLayer is None: return
 
     width       = width  + 2*self.minEnclosure_tImplant_active 
     length      = length + 2*self.minEnclosure_tImplant_active 
@@ -1330,8 +1367,11 @@ class Stack ( object ):
       box.inflate( self.minWidth_cut0 + self.minEnclosure_active_cut0 )
       Pad.create( wiring.net, active, box )
 
-      box.inflate( self.minEnclosure_tImplant_active )
-      Pad.create( wiring.net, self.tImplantLayer, box )
+      # Narrow devices may need an additional active extension at a
+      # contact. Its implant mask follows the same technology policy.
+      if self.tImplantLayer is not None:
+        box.inflate( self.minEnclosure_tImplant_active )
+        Pad.create( wiring.net, self.tImplantLayer, box )
 
     for j in range(rows):
       for i in range(cols):

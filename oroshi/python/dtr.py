@@ -36,6 +36,9 @@ class Rules ( object ):
               , 'minEnclosure_nImplant_active'
               , 'minEnclosure_pImplant_active'
               , 'minSpacing_nImplant_pImplant'
+              , 'minSpacing_nImplant_active'
+              , 'minSpacing_pImplant_active'
+              , 'minSpacing_active'
               , 'minSpacing_cut0'
               , 'minWidth_cut0'
               , 'minWidth_active'
@@ -169,6 +172,32 @@ class Rules ( object ):
         ==================  ===================
         """
         return self.dtr.getLayer( stdName )
+
+    def getImplantLayer ( self, stdName ):
+        """Return the implant mask to draw, or None for an implicit implant.
+
+        The optional dimensionless technology rules drawNImplant and
+        drawPImplant are 1 (explicit mask) or 0 (implicit mask). Absent
+        rules default to 1 to preserve existing technology configurations.
+
+        Some processes derive an implant from the other implant and blocking
+        masks. For instance, IHP SG13G2 LV MOS uses an implicit N+ implant.
+        The physical implant still exists: only its drawing mask is omitted.
+        Do not infer this policy from a missing layer alias, which may instead
+        indicate a broken technology configuration.
+        """
+        policy = { 'nImplant': 'drawNImplant', 'pImplant': 'drawPImplant' }[stdName]
+        if self.dtr.hasUnitRule(policy):
+            value = self.dtr.getUnitRule(policy).getDoubleValue()
+            if value not in (0.0, 1.0):
+                raise ValueError("{} must be 0 or 1, got {}".format(policy, value))
+            if value == 0.0:
+                return None
+
+        layer = self.getRealLayer(stdName)
+        if layer is None:
+            raise ValueError("Missing explicit implant layer: {}".format(stdName))
+        return layer
 
     def attrTranslate ( self, attribute ):
         """
