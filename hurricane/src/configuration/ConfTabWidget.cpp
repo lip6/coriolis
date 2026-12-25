@@ -125,12 +125,12 @@ namespace Cfg {
     label->setText ( section.c_str() );
     label->setFont ( getParentBoldFont() );
 
-    int row = _rowsCount[column];
     if ( (column >= _columns) or ( column < 0) ) {
       cerr << "[WARNING] Column " << column << " is out of bound (" << _columns << ")." << endl;
       if ( column < 0 ) column = 0;
       else              column = _columns-1;
     }
+    int row = _rowsCount[column];
 
     _gridLayout->addWidget ( label, row, column*2, 1, 2, Qt::AlignLeft );
     _rowsCount[column]++;
@@ -150,12 +150,12 @@ namespace Cfg {
       return pw;
     }
 
-    int row = _rowsCount[column];
     if ( (column >= _columns) or ( column < 0) ) {
       cerr << "[WARNING] Column " << column << " is out of bound (" << _columns << ")." << endl;
       if ( column < 0 ) column = 0;
       else              column = _columns-1;
     }
+    int row = _rowsCount[column];
     if ( span < 0 ) span = 1;
     if ( (column+span > _columns) ) span = _columns - column;
     if ( span > 1 ) _alignMaxRowCount ();
