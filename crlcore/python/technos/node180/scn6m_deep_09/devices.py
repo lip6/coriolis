@@ -124,7 +124,7 @@ addDevice( name       = 'SimpleCurrentMirrorBulkUnconnected'
          )
 addDevice( name       = 'MultiCapacitor'
         #, spice      = spiceDir+'MIM_OneCapacitor.spi'
-        #, connectors = ( 'T1', 'B1' )
+         , connectors = () # Variable port count: MultiCapacitor.createConnections() builds t0,b0,...
          , layouts    = ( ('Matrix', 'coriolis.oroshi.capacitormatrix.py' ),
                         )
          )
