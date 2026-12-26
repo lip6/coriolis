@@ -63,7 +63,7 @@ class Blif2Vst ( FlowTask ):
         cell  = CRL.Blif.load( self.file_depend().as_posix(), CRL.Blif.EnforceVhdl )
         if cell.getName() == 'top':
             print( '  o  Renaming RTLIL anonymous top cell "top" into "{}".'.format(self.design) )
-            cell.setName( self.design )
+            CRL.AllianceFramework.get().renameCell( cell, self.design )
         renameNMigenUniquify( cell )
         CRL.restoreNetsDirection( cell, Cell.Flags_TerminalNetlist )
         lowerName = cell.getName().lower()
