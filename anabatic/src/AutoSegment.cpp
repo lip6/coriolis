@@ -15,6 +15,8 @@
 
 
 #include <cmath>
+#include "hurricane/BasicLayer.h"
+#include "hurricane/Net.h"
 #include "hurricane/Breakpoint.h"
 #include "hurricane/DebugSession.h"
 #include "hurricane/UpdateSession.h"
@@ -3188,59 +3190,130 @@ namespace Anabatic {
         std::swap( hside, vside );
 
       cdebug_log(159,0) << "Reducing to " << minSourceDepth << " " << layer << endl;
-    
+
+      // A topological turn is not necessarily an isolated physical junction.
+      // Determine the possible compaction before changing the contact layers.
+      AutoSegment* sourcePp = nullptr;
+      AutoSegment* targetPp = nullptr;
+      bool onPSourceSource = false;
+      bool onPTargetSource = false;
+      bool uTurn = false;
+      DbU::Unit axis = getAxis();
+      if (source->isTurn() and target->isTurn()) {
+        sourcePp = source->getPerpandicular(this);
+        targetPp = target->getPerpandicular(this);
+        if (sourcePp and targetPp) {
+          onPSourceSource = (sourcePp->getAutoSource() == source);
+          onPTargetSource = (targetPp->getAutoSource() == target);
+          uTurn = (onPSourceSource == onPTargetSource);
+          cdebug_log(159,0) << "Turn connected PSourceSource=" << onPSourceSource
+                            << " PTargetSource=" << onPTargetSource << endl;
+          if (uTurn) {
+            AutoContact* oppositeSource = sourcePp->getOppositeAnchor(source);
+            AutoContact* oppositeTarget = targetPp->getOppositeAnchor(target);
+            DbU::Unit sourceAxis = isHorizontal() ? oppositeSource->getY() : oppositeSource->getX();
+            DbU::Unit targetAxis = isHorizontal() ? oppositeTarget->getY() : oppositeTarget->getX();
+            axis = onPSourceSource ? std::min(sourceAxis,targetAxis)
+                                  : std::max(sourceAxis,targetAxis);
+          }
+        }
+      }
+
+      // Protect same-net physical connections not represented by the U-turn's
+      // local AutoContact/AutoSegment topology. Inspect the original landing
+      // and the part of each perpendicular wire that would be withdrawn.
+      Component* compactionBlocker = nullptr;
+      if (uTurn and (   axis != getAxis()
+                     or axis != (isHorizontal() ? source->getY() : source->getX())
+                     or axis != (isHorizontal() ? target->getY() : target->getX()))) {
+        auto withdrawnArea = [&](AutoContact* contact, AutoSegment* adjacent,
+                                 const BasicLayer* basic) -> Box {
+          DbU::Unit oldAxis = isHorizontal() ? contact->getY() : contact->getX();
+          if (oldAxis == axis) return Box();
+          Box area = contact->base()->getBoundingBox(basic);
+          Box wire = adjacent->base()->getBoundingBox(basic);
+          if (not wire.isEmpty()) {
+            DbU::Unit lo = std::min(oldAxis,axis);
+            DbU::Unit hi = std::max(oldAxis,axis);
+            Box swept = isHorizontal()
+                      ? Box(wire.getXMin(),lo,wire.getXMax(),hi)
+                      : Box(lo,wire.getYMin(),hi,wire.getYMax());
+            area.merge(wire.getIntersection(swept));
+          }
+          return area;
+        };
+
+        // These opposite anchors retain their topological connection through
+        // the shortened wires and must not prevent ordinary U-turn compaction.
+        const Component* oppositeSource = sourcePp->base()->getOppositeAnchor(source->base());
+        const Component* oppositeTarget = targetPp->base()->getOppositeAnchor(target->base());
+
+        // Read live geometry instead of a spatial index that may be stale
+        // while chain reduction is editing the Hurricane database.
+        for (const BasicLayer* basic : layer->getBasicLayers()) {
+          Box sourceArea = withdrawnArea(source,sourcePp,basic);
+          Box targetArea = withdrawnArea(target,targetPp,basic);
+          // Also protect a non-empty original dogleg on this same basic layer.
+          Box doglegArea = base()->getBoundingBox(basic);
+          if (doglegArea.isEmpty() or not doglegArea.getWidth() or not doglegArea.getHeight())
+            doglegArea.makeEmpty();
+          for (Component* other : getNet()->getComponents()) {
+            if (   other == base()
+                or other == source->base() or other == target->base()
+                or other == sourcePp->base() or other == targetPp->base()
+                or other == oppositeSource or other == oppositeTarget) continue;
+            const Layer* otherLayer = other->getLayer();
+            if (not otherLayer or not otherLayer->contains(basic)) continue;
+            Box bb = other->getBoundingBox(basic);
+            if (bb.isEmpty() or not bb.getWidth() or not bb.getHeight()) continue;
+            if (sourceArea.intersect(bb) or targetArea.intersect(bb) or doglegArea.intersect(bb)) {
+              compactionBlocker = other;
+              break;
+            }
+          }
+          if (compactionBlocker) break;
+        }
+      }
+
       source->setLayer( layer );
       target->setLayer( layer );
       setLayer( layer );
       setWidth( hside );
       source->setSizes( hside, vside );
       target->setSizes( hside, vside );
+
       setDuSource( 0 );
       setDuTarget( 0 );
 
-      if (source->isTurn() and target->isTurn()) {
-        AutoSegment* sourcePp = source->getPerpandicular( this );
-        bool onPSourceSource = (sourcePp->getAutoSource() == source);
 
-        AutoSegment* targetPp = target->getPerpandicular( this );
-        bool onPTargetSource = (targetPp->getAutoSource() == target);
+      if (uTurn) {
+        cdebug_log(159,0) << "UTurn" << endl;
+        if (not compactionBlocker) {
+          setAxis( axis );
 
-        cdebug_log(159,0) << "Turn connected PSourceSource=" << onPSourceSource
-                          <<               " PTargetSource=" << onPTargetSource
-                          << endl;
-
-        if (not (onPSourceSource xor onPTargetSource)) {
-          cdebug_log(159,0) << "UTurn" << endl;
-          DbU::Unit axis = 0;
           if (isHorizontal()) {
-            if (onPSourceSource)
-              axis = std::min( sourcePp->getAutoTarget()->getY(), targetPp->getAutoTarget()->getY() );
-            else
-              axis = std::max( sourcePp->getAutoSource()->getY(), targetPp->getAutoSource()->getY() );
-
-            setAxis( axis );
             source->setY( axis );
             target->setY( axis );
             cdebug_log(159,0) << "UTurn (H) compact on axis " << DbU::getValueString(axis) << endl;
           } else {
-            if (onPSourceSource)
-              axis = std::min( sourcePp->getAutoTarget()->getX(), targetPp->getAutoTarget()->getX() );
-            else {
-              cdebug_log(159,0) << "source Pp source " << sourcePp->getAutoSource() << endl;
-              cdebug_log(159,0) << "target Pp source " << targetPp->getAutoSource() << endl;
-              axis = std::max( sourcePp->getAutoSource()->getX(), targetPp->getAutoSource()->getX() );
-            }
-
-            setAxis( axis );
             source->setX( axis );
             target->setX( axis );
             cdebug_log(159,0) << "UTurn (V) compact on axis " << DbU::getValueString(axis) << endl;
           }
-          sourcePp->setFlags( (onPSourceSource) ? SegInvalidatedSource : SegInvalidatedTarget );
-          targetPp->setFlags( (onPTargetSource) ? SegInvalidatedSource : SegInvalidatedTarget );
-          sourcePp->revalidate();
-          targetPp->revalidate();
+
+        } else {
+          cdebug_log(159,0) << "UTurn compaction skipped, overlapping same-net component "
+                            << compactionBlocker << endl;
+
         }
+
+        // Even without displacement the contact layers have changed.
+        sourcePp->setFlags( (onPSourceSource) ? SegInvalidatedSource : SegInvalidatedTarget );
+        targetPp->setFlags( (onPTargetSource) ? SegInvalidatedSource : SegInvalidatedTarget );
+        sourcePp->revalidate();
+
+        targetPp->revalidate();
+
       }
 
       success = true;
