@@ -307,7 +307,7 @@ class RouteCapacitorSingle ( CapacitorUnit ):
     def computeRLayersDimensionsCompactCap ( self ):
         self.bordersRLayerXMin                    = [ self.capacitor.getBottomPlateLeftCutXMin(), self.capacitor.getBottomPlateRightCutXMin() ]
         self.xPlateRLayer_width ["bottomBorders"] =   self.capacitor.getBotPlateRLayerWidth            ()
-        self.xPlateRLayer_width ["bottom"       ] = []
+        self.xPlateRLayer_width ["bottom"       ] = 0
         self.xPlateRLayerXCenter["bottom"       ] = []
         self.xPlateRLayerXCenter["top"          ].append( self.capacitor.getTopPlateRLayerXCenter      () )
         self.xPlateRLayerXCenter["bottomBorders"].append( self.capacitor.getBotPlateLeftRLayerXCenter  () )
@@ -321,6 +321,8 @@ class RouteCapacitorSingle ( CapacitorUnit ):
             self.bordersRLayerXMin = [ self.capacitor[0][0].getBottomPlateLeftCutXMin(), self.capacitor[0][-1].getBottomPlateRightCutXMin() ]
 
         elif self.capacitorInstance.matrixDim["columns"] == 1 :
+            # No intermediate bottom access stripe.
+            self.xPlateRLayer_width["bottom"] = 0
             self.bordersRLayerXMin = [ self.capacitor[0][0].getBottomPlateLeftCutXMin(), self.capacitor[0][0].getBottomPlateRightCutXMin() ]
 
         else : raise Error( 1, 'computeRLayersDimensionsMatrixCap() : Negative number of columns in the matrix "%s".' % self.capacitorInstance.matrixDim["columns"] )
@@ -606,7 +608,7 @@ class RouteCapacitorSingle ( CapacitorUnit ):
         [ doTop, doBottom ] = [1, 0] if Plate == 'topPlate' else [0, 1]
         cutsYCenter = self. __setCutsYCenter__( PlateWSpec )
 
-        if not( self.capacitorInstance.__isUnitCap__() ) or ( self.capacitorInstance.__isUnitCap__() and doTop ) :
+        if xPlateRLayerXCenter :
 
            #print("xPlateRLayer_width",xPlateRLayer_width)
             cutsNumber           =   CapacitorUnit.cutMaxNumber( self, xPlateRLayer_width, self.minWidth_routingTrackcut, self.minSpacing_routingTrackcut, self.minEnclo_routingTrackMetal_cut )
