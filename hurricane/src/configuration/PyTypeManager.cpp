@@ -20,12 +20,14 @@
 namespace Isobar3 {
 
 
-  extern "C" {
+  // C++ linkage preserves the Isobar3 namespace in linker symbols.
+  PyObject* ConstructorError = NULL;
+  PyObject* ProxyError       = NULL;
+  PyObject* HurricaneError   = NULL;
+  PyObject* HurricaneWarning = NULL;
 
-    PyObject* ConstructorError = NULL;
-    PyObject* ProxyError       = NULL;
-    PyObject* HurricaneError   = NULL;
-    PyObject* HurricaneWarning = NULL;
+
+  extern "C" {
 
 
     void  _tpDeAlloc ( PyObject* self )
