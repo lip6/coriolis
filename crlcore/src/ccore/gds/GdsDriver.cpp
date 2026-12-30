@@ -16,6 +16,7 @@
 
 #include <ctime>
 #include <cmath>
+#include <limits>
 #include <cstdio>
 #include <cfenv>
 #include <string>
@@ -29,6 +30,7 @@ using namespace std;
 
 #include "hurricane/configuration/Configuration.h"
 #include "hurricane/Warning.h"
+#include "hurricane/Error.h"
 #include "hurricane/DataBase.h"
 #include "hurricane/BasicLayer.h"
 #include "hurricane/Technology.h"
@@ -566,13 +568,78 @@ namespace {
   }
 
 
+  // GDSII's UNITS record stores a database unit in user units and metres.
+  // Coriolis uses micrometres as its GDSII user unit. Resolve both quantities
+  // together, without creating or changing any Cfg parameters.
+  void  resolveGdsUnits ( double& dbuPerUu, double& metricDbu )
+  {
+    constexpr double userUnit = 1.0e-6;      // One micrometre, in metres.
+    constexpr double tolerance = 64.0 * std::numeric_limits<double>::epsilon();
+    const double grid = DbU::getPhysicalsPerGrid(); // Already in metres.
+    if (not std::isfinite(grid) or grid <= 0.0)
+      throw Error( "GdsStream: Invalid foundry grid (%g m).", grid );
+
+    const auto* cfg = Cfg::Configuration::get();
+    const auto* metric = cfg->getParameter( "gdsDriver.metricDbu" );
+    const auto* user   = cfg->getParameter( "gdsDriver.dbuPerUu" );
+    auto readUnit = [] ( const Cfg::Parameter* parameter ) {
+      if (parameter->getType() != Cfg::Parameter::Double)
+        throw Error( "GdsStream: GDS unit parameter '%s' must have type Double."
+                   , parameter->getId().c_str() );
+      // Parse explicitly: Parameter::asDouble() does not report parse failure.
+      std::istringstream input( parameter->asString() );
+      double value = 0.0;
+      if (not (input >> value) or not (input >> std::ws).eof()
+         or not std::isfinite(value) or value <= 0.0)
+        throw Error( "GdsStream: GDS unit parameter '%s' must be finite and positive (got %g)."
+                   , parameter->getId().c_str(), value );
+      return value;
+    };
+
+    if (metric) {
+      metricDbu = readUnit(metric);
+      dbuPerUu  = user ? readUnit(user) : metricDbu / userUnit;
+    } else if (user) {
+      dbuPerUu  = readUnit(user);
+      metricDbu = dbuPerUu * userUnit;
+    } else {
+      // Default policy: at least five stream DBUs per foundry grid; keep
+      // the historical 10 nm maximum DBU for technologies with coarse grids.
+      // An integral number of subdivisions guarantees grid compatibility.
+      constexpr double minSubdivisions = 5.0;
+      constexpr double maxDefaultDbu   = 10.0e-9;
+      const double subdivisions = std::max( minSubdivisions, std::ceil(grid / maxDefaultDbu) );
+      metricDbu = grid / subdivisions;
+      dbuPerUu  = metricDbu / userUnit;
+    }
+
+    // Reject malformed or inconsistent explicit units before opening the file.
+    const double expectedMetric = dbuPerUu * userUnit;
+    if (not std::isfinite(metricDbu) or metricDbu <= 0.0
+       or not std::isfinite(dbuPerUu) or dbuPerUu <= 0.0
+       or not std::isfinite(expectedMetric) or expectedMetric <= 0.0
+       or std::abs(metricDbu - expectedMetric) > tolerance * std::max(metricDbu, expectedMetric))
+      throw Error( "GdsStream: Inconsistent GDS units: metricDbu=%g m, dbuPerUu=%g (user unit is 1 um)."
+                 , metricDbu, dbuPerUu );
+
+    const double ratio = grid / metricDbu;
+    const double integralRatio = std::round(ratio);
+    if (not std::isfinite(ratio) or integralRatio < 1.0
+       or integralRatio > double(std::numeric_limits<int32_t>::max())
+       or std::abs(ratio - integralRatio) > tolerance * std::max(1.0, ratio))
+      throw Error( "GdsStream: GDS DBU (%g m) must divide the foundry grid (%g m) into a positive integer number of stream DBUs (got %g)."
+                 , metricDbu, grid, ratio );
+  }
+
+
   GdsStream::GdsStream ( string filename )
     : _ostream  ()
-    , _dbuPerUu (Cfg::getParamDouble("gdsDriver.dbuPerUu" ,0.001)->asDouble())  // 1000
-    , _metricDbU(Cfg::getParamDouble("gdsDriver.metricDbu",10e-9)->asDouble())  // 1um.
+    , _dbuPerUu (0.0)
+    , _metricDbU(0.0)
     , _oneGrid  (DbU::grid(1.0))
     , _flags    (0)
   {
+    resolveGdsUnits( _dbuPerUu, _metricDbU );
     std::fesetround( FE_TONEAREST );
     _ostream.open( filename, ios_base::out|ios_base::binary );
 
