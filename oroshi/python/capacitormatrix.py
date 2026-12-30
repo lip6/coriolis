@@ -140,7 +140,7 @@ class CapacitorStack( CapacitorUnit ):
         if not self.matrixDim['rows']:
           raise Error( 1, 'CapacitorStack.__initGivenZeroUnitCap__(): Requested matrix of *zero* rows.' )
 
-        if self.matrixDim.values() == [1,1]:
+        if (self.matrixDim["columns"] == 1 and self.matrixDim["rows"] == 1):
           self.__isCapacitorUnitOK__( self.compactCapDim )
           self.capacitance = capacitance
           self.unitCapDim  = self.compactCapDim
@@ -161,12 +161,12 @@ class CapacitorStack( CapacitorUnit ):
     def __initGivenNonZeroUnitCap__( self, capacitance, unitCap ):
 
         if ( self.matrixDim["columns"]>1 or self.matrixDim["rows"]>1 ) : # jai donne les dim de la  matrice
-            if self.matrixDim.values()[0]*self.matrixDim.values()[1] == capacitance/unitCap :
+            if self.matrixDim["columns"]*self.matrixDim["rows"] == capacitance/unitCap :
                 self.__initMatrixMode__( capacitance, unitCap )
 
             else : raise Error( 1, '__init__() : Matrix dimensions and unit capacitance are not compatible : "capacitance %d divides by unit capacitance %s != columns %d * rows %d ".' %( capacitance, unitCap, self.matrixDim["columns"], self.matrixDim["rows"] ) )
 
-        else : # self.matrixDim.values() == [1,1]  : # jai donne ou jai ps donne
+        else : # (self.matrixDim["columns"] == 1 and self.matrixDim["rows"] == 1)  : # jai donne ou jai ps donne
 
             if capacitance == unitCap : #compact
                 [ self.capacitance , self.unitCapDim  ] = [ capacitance , self.compactCapDim ]
@@ -183,7 +183,7 @@ class CapacitorStack( CapacitorUnit ):
     def __initGivenZeroUnitCapInMatchingMode__( self, capacitance ):
        #print '__initGivenZeroUnitCapInMatchingMode__'
 
-        if self.matrixDim.values() == [1,1] or (self.matrixDim["columns"] == len(self.matchingScheme[0]) and self.matrixDim["rows"] == len(self.matchingScheme)) :
+        if (self.matrixDim["columns"] == 1 and self.matrixDim["rows"] == 1) or (self.matrixDim["columns"] == len(self.matchingScheme[0]) and self.matrixDim["rows"] == len(self.matchingScheme)) :
 
             unitCapList = self.computeUnitCap(capacitance)
 
@@ -195,7 +195,7 @@ class CapacitorStack( CapacitorUnit ):
 
                     self.unitCapDim = unitCapDim
                     self.__initMatrixMode__( capacitance, unitCapList[0] )
-                    if self.matrixDim.values() == [1,1] : self.matrixDim  = {"columns" : len(self.matchingScheme[0]) , "rows" : len(self.matchingScheme) }
+                    if (self.matrixDim["columns"] == 1 and self.matrixDim["rows"] == 1) : self.matrixDim  = {"columns" : len(self.matchingScheme[0]) , "rows" : len(self.matchingScheme) }
 
                 else : raise Error(1,'__initGivenZeroUnitCapInMatchingMode__() : Impossible to draw unit capacitor, dimensions are either too large or too small, "%s".' % unitCapDim)
 
@@ -212,11 +212,11 @@ class CapacitorStack( CapacitorUnit ):
 
         if CapacitorUnit.__isCapacitorUnitOK__(self, self.unitCapDim) == True :
 
-            if self.matrixDim.values() == [1,1] or (self.matrixDim["columns"] == len(self.matchingScheme[0]) and self.matrixDim["rows"] == len(self.matchingScheme)) :
+            if (self.matrixDim["columns"] == 1 and self.matrixDim["rows"] == 1) or (self.matrixDim["columns"] == len(self.matchingScheme[0]) and self.matrixDim["rows"] == len(self.matchingScheme)) :
 
                 if self.evaluateUnitCap( capacitance, unitCap ) == True :
                     self.__initMatrixMode__( capacitance, unitCap )
-                    if self.matrixDim.values() == [1,1] : self.matrixDim  = {"columns" : len(self.matchingScheme[0]) , "rows" : len(self.matchingScheme) }
+                    if (self.matrixDim["columns"] == 1 and self.matrixDim["rows"] == 1) : self.matrixDim  = {"columns" : len(self.matchingScheme[0]) , "rows" : len(self.matchingScheme) }
 
                 else: raise Error(1,'__initGivenNonZeroUnitCapInMatchingMode__() : Non valid unit capacitor value considering the entered matching scheme. Please make sure that capacitors values are all multiples of unit capacitor.')
 
@@ -503,7 +503,7 @@ class CapacitorStack( CapacitorUnit ):
 
             for j in range( 0,self.matrixDim["columns"]-1 ):
 
-                bottomMetalXCenters.append( drawnCapacitor[0][j].getBotPlateRightRLayerXMin() + bottomPlateRLayer_width/2 )
+                bottomMetalXCenters.append( drawnCapacitor[0][j].getBotPlateRightRLayerXMin() + bottomPlateRLayer_width//2 )
                 Vertical.create ( self.nets[0][1], bottomPlateRLayer, bottomMetalXCenters[j], bottomPlateRLayer_width, dySourceBottom, dyTargetBottom )
 
         bordersXMin = [ drawnCapacitor[0][0].getBottomPlateLeftCutXMin(), drawnCapacitor[0][-1].getBottomPlateRightCutXMin() ]

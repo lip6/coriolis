@@ -259,7 +259,7 @@ class RouteCapacitorSingle ( CapacitorUnit ):
        #plateSpacing1 = self.minSpacing_botPlate
        #plateSpacing2 = self.hpitch - (self.metal2Width + self.routingTrack_width)/2
        #plateSpacing  = max( plateSpacing1, plateSpacing2 ) + self.metal2Width/2
-        plateSpacing  = self.minSpacing_botPlate + self.metal2Width/2
+        plateSpacing  = self.minSpacing_botPlate + self.metal2Width//2
         trace( 101, '\tAB height before plate inflate: {0}\n'.format( DbU.getValueString(ab.getHeight()) ))
         trace( 101, '\tminSpacing_botPlate: {0}\n'.format( DbU.getValueString(self.minSpacing_botPlate) ))
         trace( 101, '\tplateSpacing: {0}\n'.format( DbU.getValueString(plateSpacing) ))
@@ -273,7 +273,7 @@ class RouteCapacitorSingle ( CapacitorUnit ):
           trace( 101, '\tAB height before V-adjust: {0}\n'.format( DbU.getValueString(ab.getHeight()) ))
           heightAdjust = 2*self.hpitch - heightAdjust
           trace( 101, '\tAB height adjust: {0}\n'.format( DbU.getValueString(heightAdjust) ))
-          self.device.setAbutmentBox( ab.inflate( 0, heightAdjust/2 ))
+          self.device.setAbutmentBox( ab.inflate( 0, heightAdjust//2 ))
           trace( 101, '\tAB after V-adjust: {0}\n'.format( ab ))
           trace( 101, '\tAB height after V-adjust: {0}\n'.format( DbU.getValueString(ab.getHeight()) ))
 
@@ -281,7 +281,7 @@ class RouteCapacitorSingle ( CapacitorUnit ):
         widthAdjust = width % (2*self.vpitch)
         if widthAdjust:
           widthAdjust = 2*self.vpitch - widthAdjust
-          self.device.setAbutmentBox( ab.inflate( widthAdjust/2, 0 ))
+          self.device.setAbutmentBox( ab.inflate( widthAdjust//2, 0 ))
 
         self.abutmentBox = ab
         self.computeHRoutingTrackDimensions()
@@ -295,7 +295,7 @@ class RouteCapacitorSingle ( CapacitorUnit ):
                                 + self.minWidth_routingTrackcut
 
         if not bbMode :
-          self.xPlateRLayer_width["top"] = self.capacitor.getTopPlateRLayerWidth() if self.capacitorInstance.matrixDim.values() == [1,1] else self.capacitor[0][0].getTopPlateRLayerWidth()
+          self.xPlateRLayer_width["top"] = self.capacitor.getTopPlateRLayerWidth() if self.capacitorInstance.__isUnitCap__() else self.capacitor[0][0].getTopPlateRLayerWidth()
 
           if self.capacitorInstance.__isUnitCap__() :
             self.computeRLayersDimensionsCompactCap  ()
@@ -307,7 +307,7 @@ class RouteCapacitorSingle ( CapacitorUnit ):
     def computeRLayersDimensionsCompactCap ( self ):
         self.bordersRLayerXMin                    = [ self.capacitor.getBottomPlateLeftCutXMin(), self.capacitor.getBottomPlateRightCutXMin() ]
         self.xPlateRLayer_width ["bottomBorders"] =   self.capacitor.getBotPlateRLayerWidth            ()
-        self.xPlateRLayer_width ["bottom"       ] = []
+        self.xPlateRLayer_width ["bottom"       ] = 0
         self.xPlateRLayerXCenter["bottom"       ] = []
         self.xPlateRLayerXCenter["top"          ].append( self.capacitor.getTopPlateRLayerXCenter      () )
         self.xPlateRLayerXCenter["bottomBorders"].append( self.capacitor.getBotPlateLeftRLayerXCenter  () )
@@ -321,6 +321,8 @@ class RouteCapacitorSingle ( CapacitorUnit ):
             self.bordersRLayerXMin = [ self.capacitor[0][0].getBottomPlateLeftCutXMin(), self.capacitor[0][-1].getBottomPlateRightCutXMin() ]
 
         elif self.capacitorInstance.matrixDim["columns"] == 1 :
+            # No intermediate bottom access stripe.
+            self.xPlateRLayer_width["bottom"] = 0
             self.bordersRLayerXMin = [ self.capacitor[0][0].getBottomPlateLeftCutXMin(), self.capacitor[0][0].getBottomPlateRightCutXMin() ]
 
         else : raise Error( 1, 'computeRLayersDimensionsMatrixCap() : Negative number of columns in the matrix "%s".' % self.capacitorInstance.matrixDim["columns"] )
@@ -330,7 +332,7 @@ class RouteCapacitorSingle ( CapacitorUnit ):
         for i in range( 0, self.matrixDim["columns"] ):
             self.xPlateRLayerXCenter["top"].append( self.capacitor[0][i].getTopPlateRLayerXCenter() )
         for i in range( 0,self.matrixDim["columns"] -1 ):
-            self.xPlateRLayerXCenter["bottom"].append( self.capacitor[0][i].getBotPlateRightRLayerXMin() + self.xPlateRLayer_width["bottom"]/2 )
+            self.xPlateRLayerXCenter["bottom"].append( self.capacitor[0][i].getBotPlateRightRLayerXMin() + self.xPlateRLayer_width["bottom"]//2 )
 
         if self.capacitorInstance.matrixDim["columns"] > 1 :
             self.xPlateRLayerXCenter["bottomBorders"].append( self.capacitor[0][ 0].getBotPlateLeftRLayerXCenter () )
@@ -356,16 +358,16 @@ class RouteCapacitorSingle ( CapacitorUnit ):
 
             self.routingTrackYCenter["top"]["lower"] = yTL
 
-            self.topLowerTrackDict = { "YMin" : yTL - self.routingTrack_width/2
-                                     , "YMax" : yTL + self.routingTrack_width/2 }
+            self.topLowerTrackDict = { "YMin" : yTL - self.routingTrack_width//2
+                                     , "YMax" : yTL + self.routingTrack_width//2 }
 
           elif self.connectToBottomTracksOnly():
             yBU = self.abutmentBox.getYMin()
 
             self.routingTrackYCenter["bottom"]["upper"] = yBU
 
-            self.bottomUpperTrackDict = { "YMin" : yBU - self.routingTrack_width/2
-                                        , "YMax" : yBU + self.routingTrack_width/2 }
+            self.bottomUpperTrackDict = { "YMin" : yBU - self.routingTrack_width//2
+                                        , "YMax" : yBU + self.routingTrack_width//2 }
           else:
             yTL = self.abutmentBox.getYMax()
             yBU = self.abutmentBox.getYMin()
@@ -373,10 +375,10 @@ class RouteCapacitorSingle ( CapacitorUnit ):
             self.routingTrackYCenter["top"   ]["lower"] = yTL
             self.routingTrackYCenter["bottom"]["upper"] = yBU
 
-            self.topLowerTrackDict    = { "YMin" : yTL - self.routingTrack_width/2
-                                        , "YMax" : yTL + self.routingTrack_width/2 }
-            self.bottomUpperTrackDict = { "YMin" : yBU - self.routingTrack_width/2
-                                        , "YMax" : yBU + self.routingTrack_width/2 }
+            self.topLowerTrackDict    = { "YMin" : yTL - self.routingTrack_width//2
+                                        , "YMax" : yTL + self.routingTrack_width//2 }
+            self.bottomUpperTrackDict = { "YMin" : yBU - self.routingTrack_width//2
+                                        , "YMax" : yBU + self.routingTrack_width//2 }
 
         else:
           if self.connectToTopTracksOnly() :
@@ -386,10 +388,10 @@ class RouteCapacitorSingle ( CapacitorUnit ):
             self.routingTrackYCenter["top"]["lower"] = yTL
             self.routingTrackYCenter["top"]["upper"] = yTU
 
-            self.topLowerTrackDict = { "YMin" : yTL - self.routingTrack_width/2
-                                     , "YMax" : yTL + self.routingTrack_width/2 }
-            self.topUpperTrackDict = { "YMin" : yTU - self.routingTrack_width/2
-                                     , "YMax" : yTU + self.routingTrack_width/2}
+            self.topLowerTrackDict = { "YMin" : yTL - self.routingTrack_width//2
+                                     , "YMax" : yTL + self.routingTrack_width//2 }
+            self.topUpperTrackDict = { "YMin" : yTU - self.routingTrack_width//2
+                                     , "YMax" : yTU + self.routingTrack_width//2}
 
           elif self.connectToBottomTracksOnly():
             yBU = self.abutmentBox.getYMin()
@@ -398,10 +400,10 @@ class RouteCapacitorSingle ( CapacitorUnit ):
             self.routingTrackYCenter["bottom"]["upper"] = yBU
             self.routingTrackYCenter["bottom"]["lower"] = yBL
 
-            self.bottomUpperTrackDict = { "YMin" : yBU - self.routingTrack_width/2
-                                        , "YMax" : yBU + self.routingTrack_width/2 }
-            self.bottomLowerTrackDict = { "YMin" : yBL - self.routingTrack_width/2
-                                        , "YMax" : yBL + self.routingTrack_width/2 }
+            self.bottomUpperTrackDict = { "YMin" : yBU - self.routingTrack_width//2
+                                        , "YMax" : yBU + self.routingTrack_width//2 }
+            self.bottomLowerTrackDict = { "YMin" : yBL - self.routingTrack_width//2
+                                        , "YMax" : yBL + self.routingTrack_width//2 }
 
           elif self.connectToTopAndBottomTracks():
             yTL = self.abutmentBox.getYMax()
@@ -412,10 +414,10 @@ class RouteCapacitorSingle ( CapacitorUnit ):
             self.routingTrackYCenter["top"   ]["lower"] = yTL
             self.routingTrackYCenter["bottom"]["upper"] = yBU
 
-            self.topLowerTrackDict    = { "YMin" : yTL - self.routingTrack_width/2
-                                        , "YMax" : yTL + self.routingTrack_width/2 }
-            self.bottomUpperTrackDict = { "YMin" : yBU - self.routingTrack_width/2
-                                        , "YMax" : yBU + self.routingTrack_width/2 }
+            self.topLowerTrackDict    = { "YMin" : yTL - self.routingTrack_width//2
+                                        , "YMax" : yTL + self.routingTrack_width//2 }
+            self.bottomUpperTrackDict = { "YMin" : yBU - self.routingTrack_width//2
+                                        , "YMax" : yBU + self.routingTrack_width//2 }
 
           else:
             raise Error( 1, [ 'RouteCapacitorSingle.computeHRoutingTrackDimensions(): Wrong number or values for routing tracks.'
@@ -606,21 +608,21 @@ class RouteCapacitorSingle ( CapacitorUnit ):
         [ doTop, doBottom ] = [1, 0] if Plate == 'topPlate' else [0, 1]
         cutsYCenter = self. __setCutsYCenter__( PlateWSpec )
 
-        if not( self.capacitorInstance.__isUnitCap__() ) or ( self.capacitorInstance.__isUnitCap__() and doTop ) :
+        if xPlateRLayerXCenter :
 
            #print("xPlateRLayer_width",xPlateRLayer_width)
             cutsNumber           =   CapacitorUnit.cutMaxNumber( self, xPlateRLayer_width, self.minWidth_routingTrackcut, self.minSpacing_routingTrackcut, self.minEnclo_routingTrackMetal_cut )
-            enclosure_RLayer_cut = ( xPlateRLayer_width - cutsNumber*self.minWidth_routingTrackcut - ( cutsNumber - 1 )*self.minSpacing_routingTrackcut ) / 2
+            enclosure_RLayer_cut = ( xPlateRLayer_width - cutsNumber*self.minWidth_routingTrackcut - ( cutsNumber - 1 )*self.minSpacing_routingTrackcut ) // 2
 
             for i in range( 0, self.matrixDim["columns"] - doBottom ):
-                cutXCenter = xPlateRLayerXCenter[i] - xPlateRLayer_width/2 + enclosure_RLayer_cut        + self.minWidth_routingTrackcut/2
+                cutXCenter = xPlateRLayerXCenter[i] - xPlateRLayer_width//2 + enclosure_RLayer_cut        + self.minWidth_routingTrackcut//2
                 CapacitorUnit.cutLine( self, net, layer, cutXCenter, cutsYCenter, self.minWidth_routingTrackcut, self.minHeight_routingTrackcut, self.minSpacing_routingTrackcut, cutsNumber , 'horizontal' )
                 if self.dummyMode == True and self.connectToTopAndBottomTracks() :
                     CapacitorUnit.cutLine( self, net, layer, cutXCenter, self.routingTrackYCenter["bottom"]["upper"], self.minWidth_routingTrackcut, self.minHeight_routingTrackcut, self.minSpacing_routingTrackcut, cutsNumber , 'horizontal' )
 
         if doBottom :
             borderscutsNumber    =   CapacitorUnit.cutMaxNumber( self, self.xPlateRLayer_width["bottomBorders"], self.minWidth_routingTrackcut, self.minSpacing_routingTrackcut, self.minEnclo_routingTrackMetal_cut )
-            enclosure_RLayer_cut = ( self.xPlateRLayer_width["bottomBorders"] - borderscutsNumber*self.minWidth_routingTrackcut - ( borderscutsNumber - 1 )*self.minSpacing_routingTrackcut ) / 2
+            enclosure_RLayer_cut = ( self.xPlateRLayer_width["bottomBorders"] - borderscutsNumber*self.minWidth_routingTrackcut - ( borderscutsNumber - 1 )*self.minSpacing_routingTrackcut ) // 2
 
             for i in range( 0,2):
                 CapacitorUnit.cutLine( self, net, layer, self.xPlateRLayerXCenter["bottomBorders"][i], cutsYCenter, self.minWidth_routingTrackcut, self.minHeight_routingTrackcut, self.minSpacing_routingTrackcut, borderscutsNumber , 'horizontal' )
