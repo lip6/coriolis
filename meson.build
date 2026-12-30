@@ -32,7 +32,7 @@ if get_option('check-database')
 endif
 
 py = import('python').find_installation(pure:false)
-py_deps = dependency('python3', required: true)
+py_deps = py.dependency(required: true)
 
 py_mod_deps = declare_dependency(dependencies: py_deps, compile_args: '-D__PYTHON_MODULE__=1')
 qt = import('qt5', disabler: true)
