@@ -44,14 +44,15 @@ namespace Isobar3 {
   using Hurricane::DBo;
 
 
-extern "C" {
-
-
+  // Keep exception storage distinct from the legacy Isobar C symbols.
   extern PyObject* ConstructorError;
   extern PyObject* ProxyError;
   extern PyObject* HurricaneError;
   extern PyObject* HurricaneWarning;
   extern PyObject* CoriolisError;
+
+
+extern "C" {
 
 
   typedef struct {
