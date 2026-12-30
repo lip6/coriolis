@@ -49,6 +49,8 @@ namespace Analog {
           inline       void           setCE                        ( double );
       protected:
                                       CapacitorFamily              ( Hurricane::Library* , const Hurricane::Name& , const Type& );
+          // Define out of line to give this abstract class a unique RTTI key function.
+          virtual                    ~CapacitorFamily              () override;
           inline       void           setReferenceCapacitor        ( MetaCapacitor* );
           virtual      void           createConnections            () = 0;
       private:

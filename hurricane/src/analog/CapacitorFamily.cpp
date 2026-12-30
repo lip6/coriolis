@@ -27,6 +27,9 @@ namespace Analog {
   { }
   
 
+  CapacitorFamily::~CapacitorFamily () = default;
+
+
   void  CapacitorFamily::setReferenceCapacitor ( const Name& referenceCapacitorName )
   {
     Instance* instance = getInstance( referenceCapacitorName );
