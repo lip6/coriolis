@@ -896,12 +896,20 @@ namespace {
                     name.erase( 511 );
                   }
                 // PRESENTATION: 0b000101 means font:00, vpres:01 (center), hpres:01 (center)
-                  auto textLayer = exportLayer;
-                  for (BasicLayer* layer : tech->getBasicLayers()) {
-                    if(  (layer->getMaterial().getCode() == BasicLayer::Material::info)
-                      && (layer->getGds2Layer() == exportLayer->getGds2Layer()) ) {
-                      textLayer = layer;
-                      break;
+                  // A PDK may declare an explicit text layer, even on a
+                  // different GDSII layer from the drawing or pin layer.
+                  string labelBase = getString( layer->getName() );
+                  if ((labelBase.size() > 4) and (labelBase.substr(labelBase.size()-4) == ".pin"))
+                    labelBase.erase(labelBase.size()-4);
+                  const BasicLayer* textLayer = tech->getBasicLayer( labelBase+".label" );
+                  if (not textLayer) {
+                    textLayer = exportLayer;
+                    for (BasicLayer* candidate : tech->getBasicLayers()) {
+                      if(  (candidate->getMaterial().getCode() == BasicLayer::Material::info)
+                        && (candidate->getGds2Layer() == exportLayer->getGds2Layer()) ) {
+                        textLayer = candidate;
+                        break;
+                      }
                     }
                   }
                   cdebug_log(101,0) << "TEXT" << endl;
