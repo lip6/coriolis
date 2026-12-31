@@ -14,6 +14,8 @@
 // +-----------------------------------------------------------------+
 
 
+#include <algorithm>
+#include <limits>
 #include "hurricane/DataBase.h"
 #include "hurricane/Technology.h"
 #include "hurricane/PhysicalRule.h"
@@ -38,15 +40,17 @@ namespace Analog {
   {
     Super::_postCreate(deviceName);
   
-    DbU::Unit   resistorMinL = 0;        // techno->getPhysicalRule( "resistorMinL" ).getValue();
-    DbU::Unit   resistorMaxL = 1000000;  // techno->getPhysicalRule( "resistorMaxL" ).getValue();
-    DbU::Unit   resistorMinW = 0;        // techno->getPhysicalRule( "resistorMinW" ).getValue();
-    DbU::Unit   resistorMaxW = 10000000; // techno->getPhysicalRule( "resistorMaxW" ).getValue();
-  
-    _w     = addStepParameter      ( "W"    , resistorMinW, resistorMaxW, DbU::grid(1) );
-    _l     = addStepParameter      ( "L"    , resistorMinL, resistorMaxL, DbU::grid(1) );
+    // These are parameter storage bounds, not design rules. In particular
+    // L=0 is the sentinel for resistance-based length synthesis. The
+    // layout generator validates physical dimensions against the PDK.
+    const DbU::Unit step = DbU::grid(1);
+    const DbU::Unit storageMax = std::min<DbU::Unit>(DbU::Max, std::numeric_limits<long>::max());
+    const DbU::Unit maxOnGrid = storageMax - storageMax % step;
+
+    _w     = addStepParameter      ( "W"    , 0, maxOnGrid, step );
+    _l     = addStepParameter      ( "L"    , 0, maxOnGrid, step );
     _r     = addFloatParameter     ( "R"    );
-    _bends = addFormFactorParameter( "bends", 1, 10 );
+    _bends = addFormFactorParameter( "bends", 0, 10 );
   }
 
 
