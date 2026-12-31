@@ -24,6 +24,7 @@
 #include "hurricane/Library.h"
 #include "hurricane/UpdateSession.h"
 #include "hurricane/Reference.h"
+#include "hurricane/Text.h"
 #include "hurricane/analog/Device.h"
 
 
@@ -91,6 +92,7 @@ namespace Analog {
 
   void Device::_preDestroy ()
   {
+    clearLayoutTexts();
     for ( Parameter* parameter : _parameterSet ) delete parameter;
     _subDevicesLibrary->destroy();
     Super::_preDestroy();
@@ -117,9 +119,22 @@ namespace Analog {
   }
   
 
+  void Device::addLayoutText ( const Layer* layer, DbU::Unit x, DbU::Unit y, const string& text )
+  {
+    if (text.empty()) throw Error("Device::addLayoutText(): Empty text.");
+    _layoutTexts.push_back( Text::create(this, layer, Box(x,y,x,y), text) );
+  }
+
+  void Device::clearLayoutTexts ()
+  {
+    for ( Text* text : _layoutTexts ) text->destroy();
+    _layoutTexts.clear();
+  }
+
   void  Device::destroyLayout ()
   {
     UpdateSession::open();
+    clearLayoutTexts();
   
     // size_t icomp = 0;
     // for ( Component* component : getComponents() ) {
