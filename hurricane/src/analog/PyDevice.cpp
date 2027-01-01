@@ -130,6 +130,25 @@ extern "C" {
   }
 
 
+  static PyObject* PyDevice_addLayoutText ( PyDevice* self, PyObject* args )
+  {
+    PyObject* pyLayer = nullptr;
+    long long x=0, y=0;
+    const char* text = nullptr;
+    HTRY
+      METHOD_HEAD ( "Device.addLayoutText()" )
+      if (not PyArg_ParseTuple(args, "OLLs:Device.addLayoutText", &pyLayer, &x, &y, &text))
+        return NULL;
+      if (not IsPyDerivedLayer(pyLayer)) {
+        PyErr_SetString(ConstructorError, "Device.addLayoutText(): Expected a Layer.");
+        return NULL;
+      }
+      device->addLayoutText(PYDERIVEDLAYER_O(pyLayer), x, y, text);
+    HCATCH
+    Py_RETURN_NONE;
+  }
+
+
   // Standart Accessors (Attributes).
   DirectGetNameAttribute  (PyDevice_getDeviceName            ,getDeviceName            ,PyDevice,Device)
   DirectGetStringAttribute(PyDevice_getLayoutScript          ,getLayoutScript          ,PyDevice,Device)
@@ -149,6 +168,8 @@ extern "C" {
   PyMethodDef PyDevice_Methods[] =
     { { "getDeviceName"     , (PyCFunction)PyDevice_getDeviceName   , METH_NOARGS
                             , "Returns the name of the electrical circuit implemented by the device." }
+    , { "addLayoutText"     , (PyCFunction)PyDevice_addLayoutText  , METH_VARARGS
+                            , "Create a non-electrical GDS layout text (layer, x, y, text)." }
     , { "getLayoutScript"   , (PyCFunction)PyDevice_getLayoutScript , METH_NOARGS
                             , "Returns the name of the Python script actually used to generate the layout." }
   //, { "checkLayoutOnPhysicalGrid"

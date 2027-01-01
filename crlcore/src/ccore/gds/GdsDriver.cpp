@@ -38,6 +38,8 @@ using namespace std;
 #include "hurricane/Rectilinear.h"
 #include "hurricane/Polygon.h"
 #include "hurricane/Pad.h"
+#include "hurricane/Text.h"
+#include "hurricane/Slice.h"
 #include "hurricane/Net.h"
 #include "hurricane/NetExternalComponents.h"
 #include "hurricane/Cell.h"
@@ -67,6 +69,11 @@ namespace {
     for ( Net* net : cell->getNets() ) {
       for ( Component* component : net->getComponents() ) {
         if (dynamic_cast<Plug*>(component) == NULL) return true;
+      }
+    }
+    for ( Slice* slice : cell->getSlices() ) {
+      for ( Go* go : slice->getGos() ) {
+        if (dynamic_cast<Text*>(go)) return true;
       }
     }
     return false;
@@ -922,6 +929,23 @@ namespace {
         }
       }
       cdebug_tabw(101,-1);
+    }
+
+    for ( Slice* slice : cell->getSlices() ) {
+      for ( Go* go : slice->getGos() ) {
+        Text* label = dynamic_cast<Text*>(go);
+        if (not label) continue;
+        for ( const BasicLayer* layer : label->getLayer()->getBasicLayers() ) {
+          if (getString(layer->getName()).substr(0,8) == "CORIOBLK") continue;
+          (*this) << TEXT;
+          (*this) << LAYER(layer->getGds2Layer());
+          (*this) << TEXTTYPE(layer->getGds2Datatype());
+          (*this) << PRESENTATION(5);
+          (*this) << putOnGrid(label->getBoundingBox().getCenter());
+          (*this) << STRING(label->getText());
+          (*this) << ENDEL;
+        }
+      }
     }
 
     (*this) << ENDSTR;

@@ -16,6 +16,7 @@
 
 #pragma once
 
+#include <vector>
 #include "hurricane/Cell.h"
 #include "hurricane/analog/StepParameter.h"
 #include "hurricane/analog/FloatParameter.h"
@@ -28,6 +29,8 @@
 #include "hurricane/analog/MatrixParameter.h"
 #include "hurricane/analog/CapacitiesParameter.h"
 
+
+namespace Hurricane { class Text; class Layer; }
 
 namespace Analog {
 
@@ -62,6 +65,7 @@ namespace Analog {
                     void                   setRestrictions2          ( Hurricane::Net* net, unsigned int flags );
                     unsigned int           getRestrictions2          ( Hurricane::Net* net ) const;
                     void                   destroyLayout             ();
+                    void                   addLayoutText            ( const Hurricane::Layer*, Hurricane::DbU::Unit x, Hurricane::DbU::Unit y, const std::string& );
     protected:
                                            Device                    (Hurricane::Library*
                                                                      , const Hurricane::Name& );
@@ -88,6 +92,8 @@ namespace Analog {
     public:
       virtual       Hurricane::Record*     _getRecord                () const;
     private:
+      void                                    clearLayoutTexts();
+      std::vector<Hurricane::Text*>           _layoutTexts;
       float                                   _temperature;
       Parameters                              _parameterSet;
       ChoiceParameter*                        _layoutStyles;
