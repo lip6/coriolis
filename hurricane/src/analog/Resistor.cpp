@@ -80,8 +80,8 @@ namespace Analog {
   
   unsigned int  Resistor::getRestriction ( Hurricane::Net* net ) const
   {
-    Name namePin1 = getNet("PIN1")->getName();
-    Name namePin2 = getNet("PIN2")->getName();
+    const Name namePin1("t1");
+    const Name namePin2("t2");
   
   //unsigned int ok    = 0x1;
     unsigned int yes   = 0x2;
